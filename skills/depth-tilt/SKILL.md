@@ -29,7 +29,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
    - never cut through text or a card: snapshot at `0.1` with `--zoom` if unsure, and adjust.
 5. **Point the busy side up:** `camera.rotateZ` > 0 raises the left side of the image, < 0 the right. Turn it so the
    side with the most content goes up and toward the middle.
-6. Check, snapshot at `0,1.5,3,5.8` and look (frame 0 must look exactly like the flat screenshot; at the end nothing
+6. Check, snapshot at `0,1,2,3.1` and look (frame 0 must look exactly like the flat screenshot; at the end nothing
    important is cut off), render: `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./depth-tilt`
 
 ## The craft inside

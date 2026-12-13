@@ -75,6 +75,7 @@ deck.style.top = cy + "px";
 const cap = document.getElementById("cap");
 cap.innerHTML = CONFIG.caption; cap.style.fontSize = Math.min(W, H) * (H / W > 1.4 ? 0.1 : 0.068) + "px";
 cap.style.top = (cy + ch / 2 + Math.min(W, H) * 0.07) + "px";
+if (!dark) cap.querySelectorAll("em").forEach(e => e.style.color = `color-mix(in srgb, ${CONFIG.colors.accent} 80%, #000)`);   // on a light ground the accent is darkened a step so it passes contrast
 if (dark) document.getElementById("ground").style.background =
   `radial-gradient(ellipse 60% 38% at 50% var(--cy), color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 45%, color-mix(in srgb, ${CONFIG.colors.ground} 70%, #3a4a80), ${CONFIG.colors.ground} 72%)`;
 

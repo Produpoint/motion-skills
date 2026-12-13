@@ -18,7 +18,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 3. **Material:** the command to type (`CONFIG.command`), the menu rows if it is a slash command (`CONFIG.menu`: the
    command itself first with a one-line description, then 1 to 3 neighbours), and 0 to 2 output lines
    (`CONFIG.output`). Keep the command short: up to about 22 characters stays one line at the default size.
-4. Tune `CONFIG`, check, snapshot at `0.1,0.7,1.3,2.2,3.0` and look (the typed text is never cut off; the window does
+4. Tune `CONFIG`, check, snapshot at `0.1,0.6,1.1,1.6,2.6` and look (the typed text is never cut off; the window does
    not move when the menu appears), render:
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./terminal-type` (add `--prores` for a transparent window).
 

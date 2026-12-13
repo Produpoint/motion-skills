@@ -20,7 +20,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
    - An SVG that uses `currentColor` or a mask still works, but give it a real fill colour (edit the copy in `assets/`,
      for example `fill="#ff6b1a"`), or set `CONFIG.logoColor`.
    - A thin, detailed logo needs more dots: `particles` 12000 and `dotPx` 2.
-4. Tune `CONFIG`, check, snapshot at `0,1.5,2.4,3.6,5,6` and look (the logo must read clearly at the hold), render:
+4. Tune `CONFIG`, check, snapshot at `0,1.2,2.6,3.6,4.1` (2.6 is the hold) and look (the logo must read clearly at the hold), render:
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./particle-logo`
 
 ## The craft inside

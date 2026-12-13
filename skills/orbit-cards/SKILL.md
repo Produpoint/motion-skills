@@ -20,7 +20,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
    No images given: leave `images: []` and the built-in demo cards are used.
    - Wide screenshots (16:9 to 16:10): keep `cardAspect: 16/10`. Phone screens: `cardAspect: 9/19.5`, `cardWidth: 0.34`,
      `count: 9`.
-4. Tune `CONFIG` (see the craft below), then check, snapshot at `0,1,3,5.5` and look, then render:
+4. Tune `CONFIG` (see the craft below), then check, snapshot at `0,1,2.5,4.4` and look, then render:
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./orbit-cards`
 
 ## The craft inside
@@ -50,6 +50,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 ## Tuning
 | They say | Change |
 |---|---|
+| the vertical has empty bands top and bottom | raise `radius` inside `tall` (0.8 to 0.95): the wheel grows taller |
+| the same screenshot twice, close together | set `count` inside `tall` to a multiple of your image count, or one that is not (8 for 6 images) so repeats sit apart |
 | too fast / too busy | `degPerSec` 10, `count` 6 |
 | I can't read the screenshots | `faceCamera` 0.8, `focusBlur` 5, `count` 6 (fewer, so each card stays near longer). Raising `cardWidth` makes the near card leave the frame |
 | the vertical looks empty / crowded | tune the `tall` line only: `centerY` (-0.14 moves it up), `rowGap`, `rows: 1` for a single ring |

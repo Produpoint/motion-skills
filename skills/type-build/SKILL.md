@@ -18,7 +18,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 3. **Material:** the headline. Set `CONFIG.lines` (1 to 3 short lines, about 7 words in all), `CONFIG.accent` (the
    ONE word that carries the meaning) and an optional `CONFIG.kicker` (a small line above, up to 5 words).
    Break lines where you would pause when saying it. Nothing given: the demo headline is used.
-4. Tune `CONFIG`, check, snapshot at `0.2,0.6,1.2,2,4.3` and look (the end frame: every letter sharp, the underline
+4. Tune `CONFIG`, check, snapshot at `0,0.4,0.9,1.4,2.2` and look (the end frame: every letter sharp, the underline
    whole under the accent word), render: `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./type-build`
 
 ## The craft inside

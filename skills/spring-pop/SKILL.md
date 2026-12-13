@@ -23,7 +23,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
    - One element with `data-late` (the toast) lands after everything else: make it the payoff line.
    - Keep the interface real-looking and short: 4 to 6 cards. No lorem ipsum.
    Nothing given: the demo "Launchpad" dashboard is used.
-4. Tune `CONFIG`, check, snapshot at `0.1,0.4,0.8,1.3,2.2,4.5` and look, render:
+4. Tune `CONFIG`, check, snapshot at `0,0.3,0.7,1.1,2.0` and look, render:
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./spring-pop`
 
 ## The craft inside

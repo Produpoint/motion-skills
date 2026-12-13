@@ -7,7 +7,7 @@
       "name": "motion-skills",
       "source": "./",
       "description": "15 high-end motion design skills for Claude Code: floating 3D cards, particle logos, spring UI builds, 3D screenshots, kinetic type, tile flips and more. Each skill builds a HyperFrames scene and renders it to video.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "license": "MIT",
       "keywords": ["motion-design", "animation", "video", "hyperframes"]
     }

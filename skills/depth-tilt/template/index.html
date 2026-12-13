@@ -92,7 +92,7 @@ window.__hf.buildReady["image"] = (async () => {
       cx = Math.max(cx, Math.abs(qx)); cy = Math.max(cy, Math.abs(qy)); }); });
   const contentFit = Math.min(W * 0.48 / (cx || 1), H * 0.42 / (cy || 1)) * 0.96;   // 0.96: room for perspective growth
   const scale = Math.min(CONFIG.maxScale || 1.25, (W * (CONFIG.edgeRoom || 0.94)) / footW, (H * 0.72) / footH, contentFit);
-  // the ONE camera move: it starts already a little turned (frame 0 is never a flat screenshot), moves fast, then settles
+  // the ONE camera move: from flat (or `startAt` of the way in), fast at first, then a long settle
   const k0 = CONFIG.startAt, endScale = CONFIG.camera.scale * scale;
   tl.fromTo(world, { rotationX: CONFIG.camera.rotateX * k0, rotationZ: CONFIG.camera.rotateZ * k0, scale: 1 + (endScale - 1) * k0, y: H * CONFIG.camera.y * k0 },
     { rotationX: CONFIG.camera.rotateX, rotationZ: CONFIG.camera.rotateZ, scale: endScale, y: H * CONFIG.camera.y, duration: CONFIG.duration, ease: CONFIG.cameraEase === "drift" ? (p => 0.8 * (1 - Math.pow(1 - p, 3)) + 0.2 * p) : CONFIG.cameraEase }, 0);
