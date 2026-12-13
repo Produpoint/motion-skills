@@ -7,7 +7,9 @@ description: Build a premium 3D "floating cards" video: your screenshots float a
 
 **What you get:** 6 to 9 cards on a ring that turns slowly in front of the camera. The near cards are big, sharp and
 bright; the far ones small, soft and darker. Each card floats a little, out of step with the others. The ring opens
-from a tight cluster in the first second, and the camera makes one slow push-in. 6 s, vertical 1080x1920 and square.
+from a loose cluster in the first second, and the camera makes one slow push-in. Screenshot cards keep their own shape,
+so nothing is cut off at the sides. In a vertical frame the ring stands on its side (a wheel) so the cards rise through
+the whole height. 4.5 s, vertical 1080x1920 and square.
 
 ## Steps
 Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:

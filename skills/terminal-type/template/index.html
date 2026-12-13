@@ -41,9 +41,9 @@
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="3.2" data-width="1080" data-height="1920">
-  <div id="ground" class="clip" data-start="0" data-duration="3.2"></div>
-  <div id="win" class="clip" data-start="0" data-duration="3.2">
+<div id="root" data-composition-id="main" data-start="0" data-duration="2.7" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="2.7"></div>
+  <div id="win" class="clip" data-start="0" data-duration="2.7">
     <div id="bar"><i></i><i></i><i></i><span id="title"></span></div>
     <div id="body">
       <div id="hello"></div>
@@ -64,13 +64,14 @@ const CONFIG = {
   output: ["⏺ Building the orbit scene…"],  // lines that appear after Enter ([] for none)
   hello: "<b>✻</b> Claude Code &nbsp;·&nbsp; ~/my-project",   // the dim line above the input box ("" for none)
   title: "my-project",                     // window title
-  fontSize: 0.064,                         // input text size as a share of the frame width (0.06 to 0.075 reads on a phone)
-  winWidth: 0.9,                           // window width as a share of the frame width
-  startAt: 0.35,                           // seconds of blinking cursor before the first key (frame 0 already shows the window)
+  fontSize: 0.07,                          // input text size as a share of the frame width (0.06 to 0.075 reads on a phone)
+  winWidth: 0.92,                          // window width as a share of the frame width
+  startAt: 0,                              // seconds of blinking cursor before the first key (0: typing has begun on frame 0)
   cps: 15,                                 // characters per second (12 to 18 feels human)
   jitter: 0.35,                            // share of random variation in key timing (seeded)
   enterHold: 0.35,                         // pause after the last key before Enter
-  duration: 3.2,
+  spinner: true,                           // the last output line's ⏺ turns into Claude Code's spinning glyph, so the end is alive
+  duration: 2.7,                           // about 1 s after Enter
   transparent: false,                      // true: no ground, just the window (render with --prores for alpha)
   stackedMenu: false,                      // true: each menu row shows the name over its description, wrapped (long descriptions)
   seed: 3,
@@ -120,7 +121,11 @@ function renderAt(time) {
   out.innerHTML = "";
   if (entered) {
     const sent = document.createElement("div"); sent.innerHTML = `<span style="color:var(--dim)">&gt;</span> ${CONFIG.command}`; out.appendChild(sent);
-    CONFIG.output.forEach((line, i) => { if (time >= enterAt + 0.25 + i * 0.3) { const d = document.createElement("div"); d.innerHTML = line.replace(/^⏺/, '<span class="dot">⏺</span>'); out.appendChild(d); } });
+    const glyphs = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"];   // Claude Code's working spinner
+    CONFIG.output.forEach((line, i) => { if (time >= enterAt + 0.25 + i * 0.3) {
+      const d = document.createElement("div"), last = i === CONFIG.output.length - 1;
+      const g = CONFIG.spinner && last ? glyphs[Math.floor((time - enterAt) / 0.11) % glyphs.length] : "⏺";
+      d.innerHTML = line.replace(/^⏺/, `<span class="dot">${g}</span>`); out.appendChild(d); } });
   }
   // a small press on Enter
   const p = Math.max(0, 1 - Math.abs(time - enterAt) / 0.08);

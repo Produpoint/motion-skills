@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== tile-flip · a grid of tiles flips over in a diagonal wave and reveals your picture ===== */
+  :root { --bg-1: #1c2444; --bg-2: #06080f; --accent: #ff6b1a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--bg-2); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, sans-serif; }
+  #ground { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 55% at 50% 46%, var(--bg-1), var(--bg-2) 75%); }
+  #stage { position: absolute; inset: 0; perspective: 2600px; }
+  #pic { position: absolute; transform-style: preserve-3d; }
+  .tile { position: absolute; transform-style: preserve-3d; will-change: transform; }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; }
+  .front { border-radius: var(--tr); }
+  .back { transform: rotateY(180deg); background-repeat: no-repeat; }
+  #full { position: absolute; border-radius: var(--r); background-size: 100% 100%; opacity: 0; }   /* the whole picture, sealed: no seams between tiles */
+  #glare { position: absolute; pointer-events: none; overflow: hidden; border-radius: var(--r); }
+  #glare i { position: absolute; left: 0; top: -20%; bottom: -20%; width: 40%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); }
+  #shadow { position: absolute; border-radius: var(--r); box-shadow: 0 50px 120px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.08); }
+  #title { position: absolute; left: 6%; right: 6%; text-align: center; color: #fff; font-weight: 900; letter-spacing: -.035em; line-height: 1.02; }
+  #title em { font-style: normal; color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3.2" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="3.2"></div>
+  <div id="stage" class="clip" data-start="0" data-duration="3.2" data-layout-allow-overflow data-layout-allow-overlap>
+    <div id="shadow"></div><div id="pic"></div><div id="full"></div><div id="glare"><i></i></div>
+  </div>
+  <div id="title" class="clip" data-start="0" data-duration="3.2"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  image: "assets/app.jpg",    // the picture to reveal, in assets/ (a screenshot, a poster, a photo)
+  from: "",                   // optional picture the tiles show BEFORE they flip (a before/after); "" = accent-coloured tiles
+  title: "",                  // optional line under the picture, <em> = accent; "" for none
+  tiles: 7,                   // tiles across the picture's short side (5 = chunky, 10 = fine)
+  fit: 0.84,                  // the picture's size as a share of the frame (it keeps its shape)
+  start: 0.1,                 // first flip
+  wave: 1.1,                  // seconds from the first tile flipping to the last
+  flip: 0.7,                  // seconds each tile takes to turn over
+  lift: 0.35,                 // how far a tile rises while it turns (share of a tile)
+  from_corner: "top-left",    // where the wave starts: top-left, top-right, bottom-left, bottom-right, center
+  colors: { bg1: "#1c2444", bg2: "#06080f", accent: "#ff6b1a" },
+  duration: 3.2,
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height;
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+css.setProperty("--bg-1", CONFIG.colors.bg1); css.setProperty("--bg-2", CONFIG.colors.bg2); css.setProperty("--accent", CONFIG.colors.accent);
+const tl = gsap.timeline({ paused: true });
+
+function load(src) { return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+window.__hf.buildReady["tiles"] = Promise.all([load(CONFIG.image), CONFIG.from ? load(CONFIG.from) : null, document.fonts.load("900 100px Inter")]).then(([im]) => {
+  const aspect = im ? im.naturalWidth / im.naturalHeight : 0.75;
+  const titleEl = document.getElementById("title");
+  const titleRoom = CONFIG.title ? Math.min(W, H) * 0.2 : 0;
+  // the picture keeps its own shape and fits the frame (less the title's room)
+  let pw = W * CONFIG.fit, ph = pw / aspect;
+  if (ph > (H - titleRoom) * CONFIG.fit) { ph = (H - titleRoom) * CONFIG.fit; pw = ph * aspect; }
+  const px = (W - pw) / 2, py = (H - titleRoom - ph) / 2;
+  const r = Math.min(pw, ph) * 0.04;
+  css.setProperty("--r", r + "px");
+  document.getElementById("full").style.backgroundImage = `url(${CONFIG.image})`;
+  for (const id of ["pic", "full", "glare", "shadow"]) Object.assign(document.getElementById(id).style, { left: px + "px", top: py + "px", width: pw + "px", height: ph + "px" });
+  if (CONFIG.title) { titleEl.innerHTML = CONFIG.title; titleEl.style.fontSize = Math.min(W, H) * 0.085 + "px"; titleEl.style.top = (py + ph + titleRoom * 0.28) + "px"; }
+  else titleEl.remove();
+
+  // grid: square-ish tiles, `tiles` across the short side
+  const short = Math.min(pw, ph), ts = short / CONFIG.tiles;
+  const cols = Math.max(1, Math.round(pw / ts)), rows = Math.max(1, Math.round(ph / ts));
+  const tw = pw / cols, th = ph / rows;
+  css.setProperty("--tr", Math.min(tw, th) * 0.12 + "px");
+  const pic = document.getElementById("pic");
+  const origin = { "top-left": [0, 0], "top-right": [cols - 1, 0], "bottom-left": [0, rows - 1], "bottom-right": [cols - 1, rows - 1], "center": [(cols - 1) / 2, (rows - 1) / 2] }[CONFIG.from_corner] || [0, 0];
+  const maxD = Math.max(...[[0, 0], [cols - 1, 0], [0, rows - 1], [cols - 1, rows - 1]].map(([c, rr]) => Math.hypot(c - origin[0], rr - origin[1]))) || 1;
+  for (let rr = 0; rr < rows; rr++) for (let c = 0; c < cols; c++) {
+    const t = document.createElement("div"); t.className = "tile";
+    Object.assign(t.style, { left: c * tw + "px", top: rr * th + "px", width: tw + 0.6 + "px", height: th + 0.6 + "px" });   // +0.6: no hairline seams when landed
+    const front = document.createElement("div"); front.className = "face front";
+    if (CONFIG.from) Object.assign(front.style, { backgroundImage: `url(${CONFIG.from})`, backgroundSize: `${pw}px ${ph}px`, backgroundPosition: `${-c * tw}px ${-rr * th}px`, borderRadius: 0 });
+    else {   // accent tiles: a soft diagonal gradient across the whole grid, each tile a little different
+      const k = (c / Math.max(1, cols - 1) + rr / Math.max(1, rows - 1)) / 2;
+      front.style.background = `linear-gradient(145deg, color-mix(in srgb, ${CONFIG.colors.accent} ${Math.round(85 - k * 55)}%, ${CONFIG.colors.bg1}), color-mix(in srgb, ${CONFIG.colors.accent} ${Math.round(60 - k * 45)}%, ${CONFIG.colors.bg2}))`;
+      front.style.boxShadow = "inset 0 0 0 1.5px rgba(255,255,255,.12)";
+    }
+    const back = document.createElement("div"); back.className = "face back";
+    Object.assign(back.style, { backgroundImage: `url(${CONFIG.image})`, backgroundSize: `${pw}px ${ph}px`, backgroundPosition: `${-c * tw}px ${-rr * th}px` });
+    // round only the picture's outer corners once it is whole
+    const corner = (rr === 0 && c === 0) ? "tl" : (rr === 0 && c === cols - 1) ? "tr" : (rr === rows - 1 && c === 0) ? "bl" : (rr === rows - 1 && c === cols - 1) ? "br" : "";
+    // the back face is mirrored, so left and right swap
+    if (corner) back.style[{ tl: "borderTopRightRadius", tr: "borderTopLeftRadius", bl: "borderBottomRightRadius", br: "borderBottomLeftRadius" }[corner]] = r + "px";
+    t.append(front, back); pic.appendChild(t);
+    // the wave: delay by distance from the start corner, so the flip travels across the picture
+    const d = Math.hypot(c - origin[0], rr - origin[1]) / maxD;
+    const at = CONFIG.start + d * CONFIG.wave;
+    const dir = (c + rr) % 2 ? 1 : -1;
+    gsap.set(t, { scale: 0.9, rotationY: 0, rotationX: 0, z: 0 });
+    tl.to(t, { rotationY: 180, rotationX: dir * 8, duration: CONFIG.flip, ease: "power3.inOut" }, at);
+    tl.to(t, { rotationX: 0, duration: 0.3, ease: "power2.out" }, at + CONFIG.flip);
+    tl.to(t, { z: CONFIG.lift * Math.min(tw, th), duration: CONFIG.flip / 2, ease: "sine.out", yoyo: true, repeat: 1 }, at);
+    tl.to(t, { scale: 1, duration: CONFIG.flip * 0.9, ease: "back.out(1.6)" }, at + CONFIG.flip * 0.45);
+  }
+  const done = CONFIG.start + CONFIG.wave + CONFIG.flip;
+  // the shadow and the glare arrive with the whole picture; one slow push-in the whole time
+  tl.to("#full", { opacity: 1, duration: 0.25, ease: "power1.inOut" }, done + 0.15);   // once every tile has landed
+  tl.set("#pic", { opacity: 0 }, done + 0.42);   // the tiles go once the sealed picture covers them (its rounded corners show)
+  tl.fromTo("#shadow", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power2.out" }, done - 0.5);
+  tl.fromTo("#glare i", { xPercent: -130, skewX: -12 }, { xPercent: 330, skewX: -12, duration: 0.9, ease: "power2.inOut" }, done - 0.15);
+  tl.fromTo(["#pic", "#full", "#shadow", "#glare"], { scale: 0.96, rotationX: 10 }, { scale: 1.03, rotationX: 0, duration: CONFIG.duration, ease: "power2.out" }, 0);
+  if (CONFIG.title) tl.fromTo(titleEl, { opacity: 0, y: titleRoom * 0.25 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, done - 0.35);
+  tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+});
+</script>
+</body>
+</html>

@@ -22,6 +22,8 @@
     background: #0d1426; box-shadow: 0 40px 90px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.14) inset;
     will-change: transform, filter; backface-visibility: hidden; }
   .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.2), inset 0 2px 0 rgba(255,255,255,.28); }   /* a light rim: dark cards separate from a dark ground */
   .card .sheen { position: absolute; inset: -40%; pointer-events: none; mix-blend-mode: screen;
     background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.22) 50%, transparent 62%); }
   .shadow { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
@@ -37,19 +39,19 @@
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
-  <div id="ground" class="clip" data-start="0" data-duration="6"></div>
-  <div id="glow" class="clip" data-start="0" data-duration="6"></div>
-  <div id="floor" class="clip" data-start="0" data-duration="6"></div>
-  <div id="stage" class="clip" data-start="0" data-duration="6" data-layout-allow-overflow data-layout-allow-overlap></div>
-  <div id="vignette" class="clip" data-start="0" data-duration="6"></div>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4.5" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="4.5"></div>
+  <div id="glow" class="clip" data-start="0" data-duration="4.5"></div>
+  <div id="floor" class="clip" data-start="0" data-duration="4.5"></div>
+  <div id="stage" class="clip" data-start="0" data-duration="4.5" data-layout-allow-overflow data-layout-allow-overlap></div>
+  <div id="vignette" class="clip" data-start="0" data-duration="4.5"></div>
 </div>
 <script>
 /* ====================== CONFIG: the only block you normally edit ====================== */
 const CONFIG = {
   // Your screenshots, in assets/. Leave [] to use the built-in demo cards.
   images: [],
-  cardAspect: 16 / 10,     // width / height of every card (images are cropped to it with object-fit: cover)
+  cardAspect: 16 / 10,     // width / height of the demo cards; a screenshot card takes its own image's shape (never cropped mid-word)
   cardWidth: 0.66,         // card width as a share of the frame's SHORT side
   count: 8,                // cards on the ring (6 to 9 reads best; images repeat to fill)
   rows: 1,                 // rings stacked on top of each other (2 suits a very tall frame with many images)
@@ -64,18 +66,20 @@ const CONFIG = {
   faceCamera: 0.65,        // 0 = cards face out from the centre (edge-on at the sides), 1 = always face the camera
   intro: 1.1,              // seconds the ring takes to open from a tight cluster (frame 0 is never empty)
   push: 0.22,              // the one camera move: a slow dolly-in, as a share of the ring radius
-  duration: 6,
+  duration: 4.5,
   colors: { bg1: "#22305c", bg2: "#070a14", glow: "#ff6b1a" },
   centerY: 0,              // move the whole ring up (-) or down (+), as a share of the frame height
   // Tall frames (9:16) have room above and below one ring: these values replace the ones above there.
   // Set tall: null to use the values above in every frame.
-  tall: { rows: 2, rowGap: 0.27, tilt: 22, radius: 0.8, cardWidth: 0.6, centerY: -0.1 },
+  // "wheel": the ring stands on its side and turns toward you, so the cards rise through the whole height of the frame.
+  tall: { axis: "wheel", count: 7, rows: 1, cardWidth: 0.74, radius: 0.62, degPerSec: 24, tilt: 16, faceCamera: 0.55, push: 0.12, centerY: -0.01 },
 };
 /* ======================================================================================= */
 
 const root = document.getElementById("root");
 const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
 if (CONFIG.tall && H / W > 1.4) Object.assign(CONFIG, CONFIG.tall);
+const wheel = CONFIG.axis === "wheel";
 root.dataset.duration = CONFIG.duration;
 document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
 const css = document.documentElement.style;
@@ -123,9 +127,16 @@ function renderAt(t) {
   const tilt = CONFIG.tilt * Math.PI / 180;
   const items = cards.map(c => {
     const a = spin + c.slot * Math.PI * 2 / n + c.rowOff;
-    const r = R * (0.35 + 0.65 * open);
-    const x = Math.sin(a) * r, zRing = Math.cos(a) * r;                  // ring in its floor plane, +z toward camera
+    const r = R * (0.62 + 0.38 * open);
     const yBob = Math.sin(t * 2 * Math.PI / CONFIG.bobPeriod + c.phase) * CONFIG.bobPx + c.lift;
+    if (wheel) {                                                          // the ring on its side: cards come up from below, pass in front, go over the top
+      const yRing = -Math.sin(a) * r * 1.15, zRing = Math.cos(a) * r;
+      const x = zRing * Math.sin(tilt) * 0.35 + yBob * 0.3;               // seen a little from the side, so the wheel has depth
+      const y = c.rowY + yRing;
+      const z = zRing * Math.cos(tilt) - R + dolly;
+      return { c, x, y, z, a, depth: (Math.cos(a) + 1) / 2 };
+    }
+    const x = Math.sin(a) * r, zRing = Math.cos(a) * r;                  // ring in its floor plane, +z toward camera
     const y = c.rowY + zRing * Math.sin(tilt) + yBob;                    // camera above the ring: near cards sit lower
     const z = zRing * Math.cos(tilt) - R + dolly;                         // nearest card at the screen plane
     const depth = (Math.cos(a) + 1) / 2;                                  // 1 = nearest, 0 = farthest
@@ -137,7 +148,8 @@ function renderAt(t) {
     const blur = CONFIG.focusBlur * Math.pow(far, 1.5);
     const bright = 1 - CONFIG.fog * far;
     p.c.el.style.zIndex = 10 + k * 2; p.c.sh.style.zIndex = 9 + k * 2;
-    p.c.el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, ${p.z.toFixed(2)}px) rotateY(${yaw.toFixed(2)}deg) rotateX(${(-CONFIG.tilt * 0.35).toFixed(2)}deg)`;
+    const turn = wheel ? `rotateX(${(-yaw).toFixed(2)}deg) rotateY(${(CONFIG.tilt * 0.5).toFixed(2)}deg)` : `rotateY(${yaw.toFixed(2)}deg) rotateX(${(-CONFIG.tilt * 0.35).toFixed(2)}deg)`;
+    p.c.el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, ${p.z.toFixed(2)}px) ${turn}`;
     p.c.el.style.filter = `blur(${blur.toFixed(2)}px) brightness(${bright.toFixed(3)})`;
     p.c.sheen.style.transform = `translateX(${(yaw * 1.4).toFixed(1)}%)`;
     // soft contact shadow under each card
@@ -155,7 +167,13 @@ const tl = gsap.timeline({ paused: true });
 tl.to({}, { duration: CONFIG.duration }, 0);
 window.addEventListener("hf-seek", e => renderAt(e.detail.time));
 window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
-window.__hf.buildReady["images"] = Promise.all([...document.images].map(img => img.decode().catch(() => {}))).then(() => renderAt(0));
+window.__hf.buildReady["images"] = Promise.all([...document.images].map(img => img.decode().catch(() => {}))).then(() => {
+  // each screenshot card takes its image's own shape (between 2.6:1 and 1.1:1), so nothing is cut off at the sides
+  cards.forEach(c => { const img = c.el.querySelector("img"); if (!img || !img.naturalWidth) return;
+    const a = Math.max(1.1, Math.min(2.6, img.naturalWidth / img.naturalHeight)), h = cw / a;
+    c.el.style.height = h + "px"; c.el.style.marginTop = (-h / 2) + "px"; });
+  renderAt(0);
+});
 renderAt(0);
 window.__timelines = window.__timelines || {};
 window.__timelines["main"] = tl;

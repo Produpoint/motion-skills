@@ -11,7 +11,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { overflow: hidden; background: var(--bg-2); }
   #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
-  #ground { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 55% at 50% 50%, var(--bg-1) 0%, #0a0f1f 55%, var(--bg-2) 100%); }
+  #ground { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 55% at 50% 50%, var(--bg-1) 0%, color-mix(in srgb, var(--bg-1) 35%, var(--bg-2)) 55%, var(--bg-2) 100%); }
   #cam { position: absolute; inset: 0; perspective: var(--persp); perspective-origin: 50% 50%; }
   #world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
   .plane { position: absolute; left: 0; top: 0; background-repeat: no-repeat; transform-style: preserve-3d; border-radius: var(--r); }
@@ -25,10 +25,10 @@
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
-  <div id="ground" class="clip" data-start="0" data-duration="6"></div>
-  <div id="cam" class="clip" data-start="0" data-duration="6" data-layout-allow-overflow data-layout-allow-overlap><div id="world"></div></div>
-  <div id="vignette" class="clip" data-start="0" data-duration="6"></div>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3.2" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="3.2"></div>
+  <div id="cam" class="clip" data-start="0" data-duration="3.2" data-layout-allow-overflow data-layout-allow-overlap><div id="world"></div></div>
+  <div id="vignette" class="clip" data-start="0" data-duration="3.2"></div>
 </div>
 <script>
 /* ====================== CONFIG: the only block you normally edit ====================== */
@@ -45,17 +45,19 @@ const CONFIG = {
   ],
   fit: 0.92,               // the flat screenshot's width as a share of the frame width at the start
   radius: 22,              // corner radius of the base screenshot
-  duration: 6,
+  duration: 3.2,
   // the ONE camera move, from flat (frame 0 is the plain screenshot) to this angle, eased both ways
   camera: { rotateX: 34, rotateZ: 20, scale: 1.08, y: -0.02 },   // rotateZ > 0 lifts the left side: point the busy side up
-  liftStart: 0.35, liftStagger: 0.12, liftTime: 1.6,   // layers rise back to front, each on a long ease-out
+  startAt: 0,              // how far into the camera move frame 0 already is (0 = a flat screenshot on frame 0)
+  cameraEase: "drift",     // "drift": fast at first, then it never quite stops (no dead hold); or any GSAP ease, e.g. "power2.inOut"
+  liftStart: 0.1, liftStagger: 0.1, liftTime: 1.4,   // layers rise back to front, each on a long ease-out
   shadow: 0.9,             // soft drop-shadow strength under each layer (grows with its lift)
-  colors: { bg1: "#1b2547", bg2: "#05070d" },
+  colors: { bg1: "#4a2a1a", bg2: "#0b0706" },   // a warm ember ground (navy: bg1 "#1b2547", bg2 "#05070d"); pick one your screenshot stands out on
   maxScale: 1.25,          // the end scale never grows past this (the fit below can shrink it)
   edgeRoom: 0.94,          // the turned plane's width at the end as a share of the frame width (over 1 lets its empty corners leave the frame)
   // Tall frames (9:16): a wide screenshot turns further on its corner so it fills the height. These values replace the
   // ones above there. Set tall: null to use the values above in every frame.
-  tall: { fit: 0.96, camera: { rotateX: 36, rotateZ: 38, scale: 1, y: 0 }, maxScale: 2.1, edgeRoom: 1.4 },
+  tall: { fit: 0.96, camera: { rotateX: 34, rotateZ: 30, scale: 1, y: 0 }, maxScale: 2.3, edgeRoom: 1.5 },
 };
 /* ======================================================================================= */
 
@@ -90,8 +92,10 @@ window.__hf.buildReady["image"] = (async () => {
       cx = Math.max(cx, Math.abs(qx)); cy = Math.max(cy, Math.abs(qy)); }); });
   const contentFit = Math.min(W * 0.48 / (cx || 1), H * 0.42 / (cy || 1)) * 0.96;   // 0.96: room for perspective growth
   const scale = Math.min(CONFIG.maxScale || 1.25, (W * (CONFIG.edgeRoom || 0.94)) / footW, (H * 0.72) / footH, contentFit);
-  tl.fromTo(world, { rotationX: 0, rotationZ: 0, scale: 1, y: 0 },
-    { rotationX: CONFIG.camera.rotateX, rotationZ: CONFIG.camera.rotateZ, scale: CONFIG.camera.scale * scale, y: H * CONFIG.camera.y, duration: CONFIG.duration, ease: "power2.inOut" }, 0);
+  // the ONE camera move: it starts already a little turned (frame 0 is never a flat screenshot), moves fast, then settles
+  const k0 = CONFIG.startAt, endScale = CONFIG.camera.scale * scale;
+  tl.fromTo(world, { rotationX: CONFIG.camera.rotateX * k0, rotationZ: CONFIG.camera.rotateZ * k0, scale: 1 + (endScale - 1) * k0, y: H * CONFIG.camera.y * k0 },
+    { rotationX: CONFIG.camera.rotateX, rotationZ: CONFIG.camera.rotateZ, scale: endScale, y: H * CONFIG.camera.y, duration: CONFIG.duration, ease: CONFIG.cameraEase === "drift" ? (p => 0.8 * (1 - Math.pow(1 - p, 3)) + 0.2 * p) : CONFIG.cameraEase }, 0);
   CONFIG.layers.forEach((L, i) => {
     const [x, y, w, h] = L.rect, px = x * iw, py = y * ih, pw = w * iw, ph = h * ih;
     const hole = document.createElement("div"); hole.className = "hole";

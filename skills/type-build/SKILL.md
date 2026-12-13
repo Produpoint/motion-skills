@@ -7,7 +7,8 @@ description: Build a kinetic typography title video: letters fly in from depth, 
 
 **What you get:** a short headline whose letters fly in from all around, blurred and turned, and land sharp about a
 frame apart. When the last letter lands, the one word that matters turns orange and a hand-drawn underline draws
-under it. The headline then holds dead still while the drafting-paper grid drifts behind it. 4.5 s, vertical and
+under it, and the camera makes one slow push-in while the drafting-paper grid drifts behind it. Frame 0 already has
+letters in the air (`preroll`). 2.3 s, vertical and
 square, light or dark.
 
 ## Steps
@@ -28,7 +29,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 - **One accent word, one accent colour.** It changes colour only after everything has landed, then the underline
   draws on in 0.3 s (`power2.inOut`). Never a whole line in orange.
 - **Landed text is dead still.** The motion moves to the world behind: the grid drifts up at constant speed.
-- **Hold the end** at least 0.5 s plus 0.3 s per word; the template holds about 2 s.
+- **Hold the end** about 1 s after the underline, and keep it moving: a slow push-in (`push`), never a frozen frame.
 - **Fit, don't shrink:** the size is fitted to the widest line once, before any tween. If it gets small, cut words.
 - Inter Black at tight letter-spacing (-3.5%), navy on cool light grey; the dark version is white on navy with a
   brighter orange.

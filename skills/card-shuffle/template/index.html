@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== card-shuffle · a deck of screenshots: the top card is tossed away and slides under, one after another ===== */
+  :root { --ground: #eceef3; --ink: #16213b; --accent: #ff6b1a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--ground); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, sans-serif; }
+  #ground { position: absolute; inset: 0; background:
+      radial-gradient(ellipse 60% 38% at 50% var(--cy), color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+      radial-gradient(ellipse 90% 70% at 50% 45%, #ffffff, var(--ground) 70%); }
+  #stage { position: absolute; inset: 0; perspective: 2200px; perspective-origin: 50% 40%; }
+  #deck { position: absolute; left: 50%; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+  .card { position: absolute; border-radius: var(--r); overflow: hidden; background: #fff;
+    box-shadow: 0 2px 0 rgba(255,255,255,.6) inset, 0 30px 70px rgba(22,33,59,.22), 0 8px 18px rgba(22,33,59,.12); will-change: transform, filter; }
+  .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card .sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,.28) 48%, transparent 60%); background-size: 250% 100%; }
+  #cap { position: absolute; left: 8%; right: 8%; text-align: center; text-wrap: balance; font-weight: 900; letter-spacing: -0.035em; color: var(--ink); line-height: 1.02; }
+  #cap em { font-style: normal; color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3.8" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="3.8"></div>
+  <div id="stage" class="clip" data-start="0" data-duration="3.8" data-layout-allow-overflow data-layout-allow-overlap><div id="deck"></div></div>
+  <div id="cap" class="clip" data-start="0" data-duration="3.8"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  images: ["assets/card1.jpg", "assets/card2.jpg", "assets/card3.jpg", "assets/card4.jpg"],   // 3 to 6 screenshots, front card first
+  cardAspect: 1.6,           // width / height of the cards (1.6 for websites; 0.46 for phone screens)
+  caption: "Four screens. <em>One weekend.</em>",   // a line under the deck, <em> = accent; "" for none
+  cardWidth: 0.8,            // card width as a share of the frame width (it also fits the height)
+  peek: 0.085,               // how far each card behind peeks out above the one in front (share of card height)
+  shrink: 0.065,             // each card behind is this much smaller
+  start: 0.35,               // first toss
+  every: 0.82,               // seconds between tosses
+  tilt: 9,                   // degrees the deck leans back, like cards on a table
+  colors: { ground: "#eceef3", ink: "#16213b", accent: "#ff6b1a" },   // dark version: ground "#0d1222", ink "#ffffff"
+  duration: 3.8,
+  // Frames taller than wide use these instead: bigger cards, a taller stack.
+  tall: { cardWidth: 0.88, peek: 0.15, shrink: 0.07 },
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height;
+if (CONFIG.tall && H / W > 1.4) Object.assign(CONFIG, CONFIG.tall);
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+css.setProperty("--ground", CONFIG.colors.ground); css.setProperty("--ink", CONFIG.colors.ink); css.setProperty("--accent", CONFIG.colors.accent);
+const dark = parseInt(CONFIG.colors.ground.slice(1, 3), 16) < 90;
+
+const n = CONFIG.images.length;
+const capH = CONFIG.caption ? Math.min(W, H) * (H / W > 1.4 ? 0.34 : 0.2) : 0;   // tall frames: room for two lines
+// card size: the width share, but the whole stack (front card + peeks) and the caption must fit the height
+let cw = W * CONFIG.cardWidth, ch = cw / CONFIG.cardAspect;
+const stackH = c => c * (1 + (n - 1) * CONFIG.peek);
+const room = H * 0.82 - capH;
+if (stackH(ch) > room) { ch = room / (1 + (n - 1) * CONFIG.peek); cw = ch * CONFIG.cardAspect; }
+const blockH = stackH(ch) + capH;
+const frontTop = (H - blockH) / 2 + (n - 1) * CONFIG.peek * ch;   // the front card's top edge
+const cy = frontTop + ch / 2;
+css.setProperty("--r", Math.round(Math.min(cw, ch) * 0.045) + "px");
+css.setProperty("--cy", (cy / H * 100).toFixed(1) + "%");
+const deck = document.getElementById("deck");
+deck.style.top = cy + "px";
+const cap = document.getElementById("cap");
+cap.innerHTML = CONFIG.caption; cap.style.fontSize = Math.min(W, H) * (H / W > 1.4 ? 0.1 : 0.068) + "px";
+cap.style.top = (cy + ch / 2 + Math.min(W, H) * 0.07) + "px";
+if (dark) document.getElementById("ground").style.background =
+  `radial-gradient(ellipse 60% 38% at 50% var(--cy), color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%), radial-gradient(ellipse 90% 70% at 50% 45%, color-mix(in srgb, ${CONFIG.colors.ground} 70%, #3a4a80), ${CONFIG.colors.ground} 72%)`;
+
+const cards = CONFIG.images.map((src, i) => {
+  const el = document.createElement("div"); el.className = "card";
+  el.style.width = cw + "px"; el.style.height = ch + "px"; el.style.left = (-cw / 2) + "px"; el.style.top = (-ch / 2) + "px";
+  el.innerHTML = `<img src="${src}" alt=""><div class="sheen"></div>`;
+  deck.appendChild(el); return el;
+});
+// a slot is a place in the stack: 0 is the front card, higher numbers sit behind, smaller, higher and darker
+const slot = k => ({ x: 0, y: -k * CONFIG.peek * ch - (k ? k * CONFIG.shrink * ch / 2 : 0), z: -k * 40, scale: 1 - k * CONFIG.shrink, rotation: 0,
+  filter: `brightness(${(1 - k * (dark ? 0.2 : 0.07)).toFixed(3)})` });
+const tl = gsap.timeline({ paused: true });
+let order = cards.map((_, i) => i);
+order.forEach((c, k) => { gsap.set(cards[c], { ...slot(k), zIndex: 100 - k }); });
+
+// the deck settles back onto its table angle and drifts a little the whole time: the world never freezes
+tl.fromTo(deck, { rotationX: CONFIG.tilt * 2.2, rotationY: -6, y: ch * 0.1 },
+  { rotationX: CONFIG.tilt, rotationY: 6, y: 0, duration: CONFIG.duration, ease: "power2.out" }, 0);
+tl.fromTo(cap, { opacity: 0, y: capH * 0.25 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.15);
+
+// tosses: lift, throw out to the side, then slide in under the stack while the rest spring forward one place
+const tosses = Math.min(n - 1, Math.floor((CONFIG.duration - CONFIG.start - 0.9) / CONFIG.every) + 1);
+for (let s = 0; s < tosses; s++) {
+  const t = CONFIG.start + s * CONFIG.every, f = cards[order[0]], dir = s % 2 ? -1 : 1;
+  tl.to(f, { y: -ch * 0.05, scale: 1.035, duration: 0.13, ease: "power2.out" }, t);
+  tl.to(f, { x: dir * W * 0.72, y: -ch * 0.3, rotation: dir * 15, duration: 0.3, ease: "power3.in" }, t + 0.13);
+  tl.fromTo(f.querySelector(".sheen"), { backgroundPositionX: "120%" }, { backgroundPositionX: "-20%", duration: 0.45, ease: "power2.inOut" }, t);
+  const next = [...order.slice(1), order[0]];
+  next.forEach((c, k) => tl.set(cards[c], { zIndex: 100 - k }, t + 0.43));
+  tl.to(f, { ...slot(n - 1), duration: 0.5, ease: "power3.out" }, t + 0.43);
+  order.slice(1).forEach((c, k) => tl.to(cards[c], { ...slot(k), duration: 0.62, ease: "back.out(1.5)" }, t + 0.24 + k * 0.03));
+  order = next;
+}
+tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

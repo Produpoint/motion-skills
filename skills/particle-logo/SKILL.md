@@ -6,8 +6,9 @@ description: Build a particle logo reveal video: thousands of glowing dots swirl
 # /particle-logo: dots swirl into your logo and break apart
 
 **What you get:** 6,000 to 12,000 glowing dots flowing in a smooth swirl. They ease into the shape of your logo (the
-outer dots land a little later), the logo holds dead still, then the dots break away along the same flow and drift off.
-A slow push-in on a dark ground. 6.5 s, vertical and square.
+outer dots land a little later), the logo holds with every dot shimmering a hair around its place, then the dots break
+away along the same flow. Where the dots crowd together on the way in, the light is held back so it never blows out to
+white. A slow push-in on a dark ground. 4.2 s, vertical and square.
 
 ## Steps
 Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
@@ -29,8 +30,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
   it from time, so a render is identical every time and frames can render out of order.
 - **Ease into the shape** (`power3.inOut`) and **stagger by distance**: the dots nearest the centre land first, the
   edge last, so the logo forms from the inside out instead of snapping.
-- **The hold is dead still.** Between `gatherEnd` and `breakStart` nothing moves but the slow camera push. That still
-  moment is what makes the logo read.
+- **The hold reads, but it lives.** Between `gatherEnd` and `breakStart` the logo keeps its shape exactly while every
+  dot shimmers a hair around its place and the camera pushes in: the eye reads the logo, and the frame never freezes.
 - **The break accelerates** (ease-in): it starts slowly and leaves fast, along the same flow it came from.
 - **Glow lives on a dark ground.** Dots are drawn additively, then a blurred half-size copy is added back (bloom) at
   two radii. Bloom eats detail, so keep `glow` at or under 1 and a share of white-hot `sparkle` dots for life.

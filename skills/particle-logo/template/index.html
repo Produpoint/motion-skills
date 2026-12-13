@@ -16,10 +16,10 @@
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="6.5" data-width="1080" data-height="1920">
-  <div id="ground" class="clip" data-start="0" data-duration="6.5"></div>
-  <canvas id="fx" class="clip" data-start="0" data-duration="6.5"></canvas>
-  <div id="vignette" class="clip" data-start="0" data-duration="6.5"></div>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4.2" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="4.2"></div>
+  <canvas id="fx" class="clip" data-start="0" data-duration="4.2"></canvas>
+  <div id="vignette" class="clip" data-start="0" data-duration="4.2"></div>
 </div>
 <script>
 /* ====================== CONFIG: the only block you normally edit ====================== */
@@ -37,9 +37,9 @@ const CONFIG = {
   glow: 0.85,                 // bloom strength 0 to 1.2 (dark ground makes the dots glow)
   swirl: 1.0,                 // strength of the curl-noise flow
   // the beats, in seconds
-  gatherStart: 1.2, gatherEnd: 3.1,   // dots ease into the shape, outer ones a little later (stagger)
-  breakStart: 4.5,                    // the logo holds dead still in between, then breaks apart
-  duration: 6.5,
+  gatherStart: 0.6, gatherEnd: 2.2,   // dots ease into the shape, outer ones a little later (stagger)
+  breakStart: 3.2,                    // the logo holds dead still in between, then breaks apart
+  duration: 4.2,                      // end about 1 s into the break, while it is still full of energy
   push: 0.08,                 // the one camera move: a slow push-in over the whole shot
   seed: 11,
 };
@@ -156,7 +156,8 @@ function pos(i, t) {
   const e = ease3(g);
   if (t < CONFIG.breakStart) {
     const [ax, ay] = sample(simA, i, t);
-    return [ax + (tx[i] - ax) * e, ay + (ty[i] - ay) * e];
+    const sh = S * 0.0022 * e;   // while it holds, every dot shimmers a hair around its place: the logo is alive, not a still
+    return [ax + (tx[i] - ax) * e + Math.sin(t * 5.1 + i * 1.7) * sh, ay + (ty[i] - ay) * e + Math.cos(t * 4.3 + i * 2.3) * sh];
   }
   return sample(simB, i, t);
 }
@@ -168,11 +169,16 @@ function renderAt(t) {
   ctx.setTransform(push, 0, 0, push, W / 2 * (1 - push), H * 0.48 * (1 - push));
   ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
   const lead = 1 / 60;                                        // motion streak: from where the dot was 1/60 s ago
+  // where the dots crowd together on their way in, additive light would blow out to white: hold it back there
+  const mid = CONFIG.gatherStart + (CONFIG.gatherEnd - CONFIG.gatherStart) * 0.55, span = (CONFIG.gatherEnd - CONFIG.gatherStart) * 0.2;
+  const crowd = Math.exp(-Math.pow((t - mid) / span, 2)), calm = 1 - 0.45 * crowd;
   const fadeOut = 1 - clamp01((t - CONFIG.breakStart - 0.6) / (CONFIG.duration - CONFIG.breakStart - 0.6)) * 0.85;
   for (let i = 0; i < N; i++) {
-    const [x, y] = pos(i, t), [px, py] = pos(i, Math.max(0, t - lead));
+    const [x, y] = pos(i, t);
+    let [px, py] = t >= lead ? pos(i, t - lead) : pos(i, t + lead);   // frame 0: mirror the next step, so it streaks like every other frame
+    if (t < lead) { px = 2 * x - px; py = 2 * y - py; }
     ctx.strokeStyle = hot[i] ? "#fff6ec" : col[i];
-    ctx.globalAlpha = (hot[i] ? 1 : 0.85) * fadeOut;
+    ctx.globalAlpha = (hot[i] ? 1 : 0.95) * fadeOut * calm;
     ctx.lineWidth = CONFIG.dotPx * (hot[i] ? 1.15 : 1);
     ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x + 0.01, y + 0.01); ctx.stroke();
   }
@@ -182,9 +188,9 @@ function renderAt(t) {
     gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalCompositeOperation = "copy"; gctx.filter = "none";
     gctx.drawImage(cv, 0, 0, W / 2, H / 2);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "lighter";
-    ctx.filter = `blur(${(S * 0.012).toFixed(1)}px)`; ctx.globalAlpha = CONFIG.glow * 0.7;
+    ctx.filter = `blur(${(S * 0.012).toFixed(1)}px)`; ctx.globalAlpha = CONFIG.glow * 0.7 * (1 - 0.6 * crowd);
     ctx.drawImage(glowCv, 0, 0, W, H);
-    ctx.filter = `blur(${(S * 0.004).toFixed(1)}px)`; ctx.globalAlpha = CONFIG.glow * 0.5;
+    ctx.filter = `blur(${(S * 0.004).toFixed(1)}px)`; ctx.globalAlpha = CONFIG.glow * 0.5 * (1 - 0.6 * crowd);
     ctx.drawImage(glowCv, 0, 0, W, H);
     ctx.filter = "none"; ctx.globalAlpha = 1;
   }

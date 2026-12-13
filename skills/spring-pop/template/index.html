@@ -43,16 +43,18 @@
   .toggle::after { content: ""; position: absolute; top: 6px; left: 6px; width: 36px; height: 36px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
   .toggle.on::after { left: 42px; }
   .cta { display: flex; justify-content: center; align-items: center; gap: 14px; height: 108px; border-radius: 30px; background: var(--ink); color: #fff; font-size: 34px; font-weight: 900; box-shadow: 0 22px 44px rgba(22,33,59,.28); }
+  [data-press] { position: relative; overflow: hidden; scale: var(--press, 1); }   /* "scale" is separate from the pop's transform */
+  [data-press] .ripple { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: #fff; opacity: 0; pointer-events: none; }
   .cta em { font-style: normal; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; font-size: 28px; }
   .chart { position: relative; }
-  .float { position: absolute; right: -14px; top: -34px; z-index: 5; transform-origin: 100% 50%; padding: 18px 26px; border-radius: 22px; background: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 24px 50px rgba(22,33,59,.18); display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+  .float { position: absolute; right: 24px; top: -40px; z-index: 5; transform-origin: 100% 50%; padding: 18px 26px; border-radius: 22px; background: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 24px 50px rgba(22,33,59,.18); display: flex; align-items: center; gap: 12px; white-space: nowrap; }
   .float i { width: 16px; height: 16px; border-radius: 50%; background: var(--good); }
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1080" data-height="1920">
-  <div id="ground" class="clip" data-start="0" data-duration="5"></div>
-  <div id="cam" class="clip" data-start="0" data-duration="5" data-layout-allow-overflow data-layout-allow-overlap>
+<div id="root" data-composition-id="main" data-start="0" data-duration="2.1" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="2.1"></div>
+  <div id="cam" class="clip" data-start="0" data-duration="2.1" data-layout-allow-overflow data-layout-allow-overlap>
     <!-- ===== YOUR INTERFACE: any HTML. Every element with data-pop springs in; big ones first, then by position. ===== -->
     <div id="ui">
       <div class="card top" data-pop><div class="logo" data-pop></div><h1 data-pop>Launchpad</h1><div class="avatar" data-pop></div></div>
@@ -72,14 +74,15 @@
         <div class="row" data-pop><div class="ic">💬</div><p>AI replies<span>In review</span></p><div class="toggle on" data-pop></div></div>
         <div class="row" data-pop><div class="ic">📈</div><p>Weekly report<span>Draft</span></p><div class="toggle" data-pop></div></div>
       </div>
-      <div class="cta" data-pop>Ship it <em>→</em></div>
+      <div class="cta" data-pop data-press>Ship it <em>→</em></div>
     </div>
   </div>
 </div>
 <script>
 /* ====================== CONFIG: the only block you normally edit ====================== */
 const CONFIG = {
-  duration: 5,
+  preroll: 0.75,          // seconds of the build already played on frame 0
+  duration: 2.1,           // ends about 1 s after the toast: no dead hold
   start: 0.05,            // first pop: the biggest piece starts landing at once
   stagger: 0.05,          // seconds between pops: 0.04 to 0.06 reads as one confident build
   damping: 0.55,          // spring damping ratio: 0.7-0.85 premium and calm, 0.5-0.6 playful, under 0.4 cartoon
@@ -152,13 +155,30 @@ document.querySelectorAll("[data-count]").forEach((el, i) => {
   el.textContent = fmt(0);
   tl.to(o, { v: end, duration: 1.1, ease: "expo.out", onUpdate: () => el.textContent = fmt(o.v) }, builtAt * 0.4 + i * 0.08);
 });
-// the late piece (data-late): a toast springs in once the build has landed, the payoff
-tl.fromTo(toast, { scale: 0.3, y: 40 }, { scale: 1, y: 0, duration: CONFIG.settle, ease: spring }, builtAt + 0.35);
-tl.fromTo(toast, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "none" }, builtAt + 0.35);
-tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+// the final beat: the button (data-press) gets pressed, a ripple spreads from it, and the late toast answers
+const press = document.querySelector("[data-press]");
+let payoff = builtAt + 0.35;
+if (press) {
+  const pressAt = builtAt + CONFIG.settle * 0.45;
+  const rip = document.createElement("i"); rip.className = "ripple"; press.appendChild(rip);
+  tl.fromTo(press, { "--press": 1 }, { "--press": 0.94, duration: 0.09, ease: "power2.out" }, pressAt);
+  tl.to(press, { "--press": 1, duration: 0.5, ease: spring }, pressAt + 0.09);
+  tl.fromTo(rip, { scale: 0, opacity: 0.35 }, { scale: 9, opacity: 0, duration: 0.6, ease: "power2.out" }, pressAt + 0.05);
+  payoff = pressAt + 0.18;
+}
+// the late piece (data-late): a toast springs in, the payoff
+tl.fromTo(toast, { scale: 0.3, y: 40 }, { scale: 1, y: 0, duration: CONFIG.settle, ease: spring }, payoff);
+tl.fromTo(toast, { opacity: 0 }, { opacity: 1, duration: 0.12, ease: "none" }, payoff);
+tl.to({}, { duration: 0.001 }, CONFIG.duration + CONFIG.preroll - 0.001);
 
 window.__timelines = window.__timelines || {};
-window.__timelines["main"] = tl;
+// the composition shows the build from CONFIG.preroll on: frame 0 already has the first pieces landing, never an empty frame
+const main = gsap.timeline({ paused: true });
+main.to({}, { duration: CONFIG.duration }, 0);
+gsap.globalTimeline.remove(tl);   // the player seeks the registered timeline only; this one follows hf-seek, shifted
+window.addEventListener("hf-seek", e => tl.seek(e.detail.time + CONFIG.preroll, false));
+tl.seek(CONFIG.preroll, false);
+window.__timelines["main"] = main;
 </script>
 </body>
 </html>

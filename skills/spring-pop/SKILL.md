@@ -7,7 +7,8 @@ description: Build a video of an interface assembling itself: cards, buttons, ch
 
 **What you get:** an app screen that assembles in about a second and a half. Large cards land first, then the
 pieces inside them pop in on real springs (overshoot, then settle), bars grow, numbers count up, and a toast lands as
-the payoff. The whole screen settles from a slight tilt (the one camera move). 5 s, vertical and square.
+the payoff once the Ship it button is pressed (a press and a ripple). The whole screen settles from a slight tilt (the
+one camera move). Frame 0 already has the first cards landing (`preroll`). 2.1 s, vertical and square.
 
 ## Steps
 Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:

@@ -7,7 +7,8 @@ description: Turn one flat screenshot into a 3D parallax video: the screenshot s
 
 **What you get:** frame 0 is the plain screenshot. Then its pieces lift off the page, back to front, each on its own
 depth with a soft shadow beneath, while the camera tilts to a three-quarter view in one continuous move. The parallax
-between the layers is what sells the depth. 6 s, vertical and square.
+between the layers is what sells the depth. The camera moves fast at first and never quite stops (`cameraEase: "drift"`),
+so there is no frozen tail. Warm ground by default. 3.2 s, vertical and square.
 
 ## Steps
 Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
@@ -51,4 +52,4 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 | the vertical is small / empty | a wide screenshot on its corner fills the width of a 9:16 frame but only the middle of its height: that is geometry. For more height, cut layers from the middle of the screenshot only (the scene fits the layers, not the whole page), or `camera.rotateZ` 45 inside `tall` |
 | it sits too high / low | `camera.y`: negative moves it up, as a share of the frame height |
 | layers overlap | a lifted layer moves UP the screen as the camera tilts, so a layer lower on the page needs LESS lift than the one above it (the demo: headline 140, buttons below it 70). Fewer, larger layers (3 or 4) read best |
-| slower | `duration` 7, `liftTime` 2 |
+| slower | `duration` 5, `liftTime` 2, `cameraEase` "power2.inOut" |

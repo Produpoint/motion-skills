@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== line-draw · an illustration, icon or logo draws itself stroke by stroke, then fills with colour ===== */
+  :root { --ground: #eef0f4; --grid: #d9dee8; --ink: #16213b; --accent: #e25505; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--ground); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, sans-serif; color: var(--ink); }
+  #ground { position: absolute; inset: -40px 0 -480px 0; background:
+    linear-gradient(var(--grid) 1.5px, transparent 1.5px) 0 0 / 120px 120px,
+    linear-gradient(90deg, var(--grid) 1.5px, transparent 1.5px) 0 0 / 120px 120px,
+    linear-gradient(color-mix(in srgb, var(--grid) 55%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, color-mix(in srgb, var(--grid) 55%, transparent) 1px, transparent 1px) 0 0 / 24px 24px, var(--ground); }
+  #vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 55% at 50% 45%, transparent 40%, color-mix(in srgb, var(--ground) 80%, #8a93a8) 100%); opacity: .5; }
+  #art, #pen { position: absolute; left: 50%; top: 0; }
+  #artIn { width: 100%; height: 100%; }
+  #art svg, #pen { display: block; width: 100%; height: 100%; overflow: visible; }
+  #caption { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; }
+  #caption em { font-style: normal; color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="4"></div>
+  <div id="vignette" class="clip" data-start="0" data-duration="4"></div>
+  <div id="art" class="clip" data-start="0" data-duration="4" data-layout-allow-overflow><div id="artIn">
+    <!-- ===== YOUR ARTWORK: paste one SVG here (an icon, line illustration or logo). Paths draw in document order.
+         Strokes and fills are kept; elements with class="accent" draw in the accent colour. ===== -->
+    <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#16213b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="70" y="92" width="260" height="170" rx="14" fill="#ffffff" />
+      <path d="M40 282 H360 L342 304 H58 Z" fill="#dfe3ec" />
+      <path d="M176 282 h48" />
+      <path d="M98 236 H302" stroke-width="4" opacity=".35" />
+      <path d="M98 198 H302" stroke-width="4" opacity=".35" />
+      <path d="M98 160 H302" stroke-width="4" opacity=".35" />
+      <polyline class="accent" points="100,226 148,196 190,210 238,156 292,128" stroke-width="8" />
+      <circle class="accent" cx="292" cy="128" r="9" fill="#e25505" />
+      <path class="accent" d="M330 48 l7 17 17 7 -17 7 -7 17 -7 -17 -17 -7 17 -7 z" fill="#e25505" stroke-width="5" />
+      <path d="M62 52 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 z" stroke-width="5" />
+    </svg>
+  </div></div>
+  <svg id="pen" class="clip" data-start="0" data-duration="4" data-layout-allow-overflow></svg>
+  <div id="caption" class="clip" data-start="0" data-duration="4"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  caption: "Ship it <em>this week</em>",   // a line under the artwork, HTML allowed (<em> = accent). "" for none
+  size: 0.78,                // artwork width as a share of the frame's short side
+  start: 0,                  // first stroke (0: the drawing is already under way on frame 0)
+  drawTime: 2.2,             // seconds from the first stroke starting to the last one ending
+  overlap: 0.55,             // 0 = one stroke after another, 0.8 = many at once; about 0.5 feels like a confident hand
+  fillTime: 0.5,             // fills fade in after the drawing, on a soft ease
+  pen: true,                 // a small glowing pen tip rides the stroke being drawn
+  groundDrift: 14,           // px per second the drafting grid drifts up (the world moves; the finished art holds still)
+  colors: { ground: "#eef0f4", grid: "#d9dee8", ink: "#16213b", accent: "#e25505" },
+  duration: 4,                 // about 0.8 s after the art breathes: no long hold
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+Object.entries(CONFIG.colors).forEach(([k, v]) => css.setProperty("--" + k, v));
+
+const art = document.getElementById("art"), svg = art.querySelector("svg");   // no transform on #art itself: HyperFrames owns a clip's transform
+const vb = (svg.getAttribute("viewBox") || "0 0 100 100").split(/[\s,]+/).map(Number);
+const aw = S * CONFIG.size, ah = aw * vb[3] / vb[2];
+const capH = CONFIG.caption ? W * 0.09 * 1.5 : 0;
+const artTop = (H - ah - capH) / 2 - (CONFIG.caption ? 0 : H * 0.02);
+Object.assign(art.style, { width: aw + "px", height: ah + "px", marginLeft: (-aw / 2) + "px", top: artTop + "px" });
+const pen = document.getElementById("pen");
+Object.assign(pen.style, { width: W + "px", height: H + "px", left: 0 });
+const cap = document.getElementById("caption");
+cap.innerHTML = CONFIG.caption; cap.style.fontSize = (W * 0.09) + "px"; cap.style.top = (artTop + ah + W * 0.06) + "px";
+
+const tl = gsap.timeline({ paused: true });
+const els = [...svg.querySelectorAll("path, line, polyline, polygon, rect, circle, ellipse")].filter(e => e.getTotalLength);
+// every element: stroke hidden by a dash as long as itself, fill hidden until the drawing is done
+const items = els.map(el => {
+  const cs = getComputedStyle(el), len = Math.max(1, el.getTotalLength());
+  if (el.classList.contains("accent")) el.style.stroke = CONFIG.colors.accent;
+  const hasStroke = cs.stroke !== "none" && parseFloat(cs.strokeWidth) > 0;
+  const hasFill = cs.fill !== "none" && cs.fill !== "rgba(0, 0, 0, 0)";
+  el.style.strokeDasharray = `${len} ${len + 2}`; el.style.strokeDashoffset = len;
+  if (hasFill) el.style.fillOpacity = 0;
+  return { el, len, hasStroke, hasFill };
+});
+// timing: each stroke gets time by its length, and strokes overlap by CONFIG.overlap
+const total = items.reduce((a, b) => a + Math.sqrt(b.len), 0) || 1;
+const each = items.map(it => Math.sqrt(it.len) / total);
+const seq = CONFIG.drawTime / (items.length ? (1 - CONFIG.overlap) * (items.length - 1) + 1 : 1);   // a nominal stroke length
+const penDot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+const penGlow = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+penGlow.setAttribute("r", S * 0.03); penGlow.setAttribute("fill", CONFIG.colors.accent); penGlow.setAttribute("opacity", 0); penGlow.style.filter = `blur(${S * 0.012}px)`;
+penDot.setAttribute("r", S * 0.009); penDot.setAttribute("fill", "#fff"); penDot.setAttribute("opacity", 0);
+pen.appendChild(penGlow); pen.appendChild(penDot);
+const artBox = () => art.getBoundingClientRect();
+items.forEach((it, i) => {
+  const dur = Math.max(0.28, Math.min(1.1, seq * (0.6 + each[i] * items.length * 0.4)));
+  const at = CONFIG.start + i * seq * (1 - CONFIG.overlap);
+  const prog = { p: 0 };
+  tl.fromTo(prog, { p: 0 }, { p: 1, duration: dur, ease: "power2.inOut", onUpdate: () => {
+    it.el.style.strokeDashoffset = it.len * (1 - prog.p);
+    if (!CONFIG.pen) return;
+    // the pen tip: the point being drawn, mapped from the artwork to the frame
+    const pt = it.el.getPointAtLength(it.len * prog.p), m = it.el.getCTM(), b = artBox();
+    const sx = (b.left - root.getBoundingClientRect().left) + (m.a * pt.x + m.c * pt.y + m.e) * 1, sy = (b.top - root.getBoundingClientRect().top) + (m.b * pt.x + m.d * pt.y + m.f);
+    const on = prog.p > 0.02 && prog.p < 0.98 ? 1 : 0;
+    penDot.setAttribute("cx", sx); penDot.setAttribute("cy", sy); penDot.setAttribute("opacity", on);
+    penGlow.setAttribute("cx", sx); penGlow.setAttribute("cy", sy); penGlow.setAttribute("opacity", on * 0.55);
+  } }, at);
+  if (!it.hasStroke) tl.set(it.el, { strokeDashoffset: 0 }, at);
+});
+const drawEnd = CONFIG.start + (items.length - 1) * seq * (1 - CONFIG.overlap) + seq;
+items.forEach((it, i) => { if (it.hasFill) tl.to(it.el, { fillOpacity: 1, duration: CONFIG.fillTime, ease: "power2.out" }, drawEnd - 0.15 + i * 0.03); });
+tl.set([penDot, penGlow], { attr: { opacity: 0 } }, drawEnd + 0.05);
+// a tiny settle when the art is complete: it breathes once, then holds dead still
+tl.fromTo("#artIn", { scale: 1 }, { scale: 1.025, duration: 0.25, ease: "power2.out", yoyo: true, repeat: 1 }, drawEnd);
+if (CONFIG.caption) tl.fromTo(cap, { opacity: 0, y: W * 0.03, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.55, ease: "power4.out" }, drawEnd + 0.1);
+tl.fromTo("#ground", { y: 0 }, { y: -CONFIG.groundDrift * CONFIG.duration, duration: CONFIG.duration, ease: "none" }, 0);
+tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

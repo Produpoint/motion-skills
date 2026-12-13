@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== device-spin · a phone with your app spins in from its back and settles at a three-quarter angle ===== */
+  :root { --bg-1: #1d2547; --bg-2: #06070d; --glow: #ff6b1a; --body: #23252c; --edge: #4a4d57; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--bg-2); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, sans-serif; color: #fff; }
+  #bg { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 55% at 50% 46%, var(--bg-1), var(--bg-2) 72%); }
+  #halo { position: absolute; left: 50%; top: 47%; width: 90vmin; height: 90vmin; margin: -45vmin 0 0 -45vmin; border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%); filter: blur(30px); }
+  #stage { position: absolute; inset: 0; perspective: var(--persp); perspective-origin: 50% 45%; }
+  #floor { position: absolute; left: 50%; top: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.65), transparent); filter: blur(18px); }
+  #float { position: absolute; left: 50%; top: 0; transform-style: preserve-3d; }
+  #phone { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+  .slice, .face { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: var(--r); }
+  .slice { background: var(--body); box-shadow: inset 0 0 0 2px var(--edge); }
+  .face { backface-visibility: hidden; overflow: hidden; }
+  .front { background: #050507; box-shadow: inset 0 0 0 2px #3c3f48; }
+  .screen { position: absolute; inset: var(--bezel); border-radius: calc(var(--r) - var(--bezel)); overflow: hidden; background: #000; }
+  .screen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .island { position: absolute; left: 50%; top: calc(var(--bezel) * 2.2); width: 30%; height: calc(var(--pw) * .085); margin-left: -15%; border-radius: 999px; background: #000; }
+  .glare { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.22) 45%, rgba(255,255,255,.05) 55%, transparent 70%); background-size: 260% 100%; mix-blend-mode: screen; }
+  .back { background: linear-gradient(150deg, #3a3d46, #1c1d22 55%, #2b2d34); box-shadow: inset 0 0 0 2px #4d505a; }
+  .cam { position: absolute; left: 8%; top: 5%; width: 38%; aspect-ratio: 1; border-radius: 26%; background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 2px rgba(255,255,255,.08); }
+  .cam i { position: absolute; width: 36%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3a4560, #07080c 60%); box-shadow: 0 0 0 3px #15161b; }
+  .mark { position: absolute; left: 50%; top: 50%; width: 16%; aspect-ratio: 1; margin: -8% 0 0 -8%; border-radius: 50%; background: color-mix(in srgb, var(--glow) 80%, #fff); opacity: .85; }
+  #title { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; letter-spacing: -.03em; line-height: 1.04; }
+  #title em { font-style: normal; color: var(--glow); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1080" data-height="1920">
+  <div id="bg" class="clip" data-start="0" data-duration="5"></div>
+  <div id="halo" class="clip" data-start="0" data-duration="5"></div>
+  <div id="stage" class="clip" data-start="0" data-duration="5" data-layout-allow-overflow data-layout-allow-overlap>
+    <div id="floor"></div>
+    <div id="float"><div id="phone"></div></div>
+  </div>
+  <div id="title" class="clip" data-start="0" data-duration="5"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  screen: "assets/app.jpg",   // your app screenshot in assets/ (a phone screen, about 9:19.5; it is cropped to fit)
+  title: "",                  // optional line under the phone, HTML allowed; <em> marks the accent word. "" for none
+  titleAt: 1.7,               // when the title lands (seconds)
+  height: 0.62,               // phone height as a share of the frame height (it also fits the width)
+  thickness: 0.05,            // body depth as a share of the phone width
+  fromAngle: -200,            // where the spin starts: -200 = showing its back, turning toward you
+  restAngle: -20,             // the three-quarter angle it settles at (0 = straight on)
+  tiltX: 7,                   // a little top-down view at rest (degrees)
+  spinTime: 1.8,              // seconds the spin takes (expo.out: fast, then a long soft landing)
+  drift: 10,                  // degrees it keeps turning, slowly, after landing (the shot never freezes)
+  bobPx: 14,                  // gentle float after landing
+  colors: { bg1: "#1d2547", bg2: "#06070d", glow: "#ff6b1a", body: "#23252c" },
+  duration: 5,
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height;
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+css.setProperty("--bg-1", CONFIG.colors.bg1); css.setProperty("--bg-2", CONFIG.colors.bg2);
+css.setProperty("--glow", CONFIG.colors.glow); css.setProperty("--body", CONFIG.colors.body);
+
+// phone size: fits the height share and 62% of the width
+const titleRoom = CONFIG.title ? 0.12 : 0;
+let PH = H * (CONFIG.height - titleRoom * 0.6), PW = PH / 2.165;
+if (PW > W * 0.62) { PW = W * 0.62; PH = PW * 2.165; }
+const T = PW * CONFIG.thickness, R = PW * 0.16;
+css.setProperty("--persp", (Math.max(W, H) * 1.5) + "px");
+css.setProperty("--r", R + "px"); css.setProperty("--bezel", (PW * 0.035) + "px"); css.setProperty("--pw", PW + "px");
+const cy = H * (CONFIG.title ? 0.43 : 0.47);
+const fl = document.getElementById("float"), ph = document.getElementById("phone"), floor = document.getElementById("floor");
+Object.assign(fl.style, { top: cy + "px", width: PW + "px", height: PH + "px", marginLeft: (-PW / 2) + "px", marginTop: (-PH / 2) + "px" });
+Object.assign(ph.style, { width: PW + "px", height: PH + "px" });
+Object.assign(floor.style, { width: (PW * 1.3) + "px", height: (PW * 0.22) + "px", marginLeft: (-PW * 0.65) + "px", top: (cy + PH * 0.53) + "px" });
+
+// the body: stacked rounded slices give real thickness from any angle
+const N = 14;
+for (let i = 1; i < N; i++) { const s = document.createElement("div"); s.className = "slice"; s.style.transform = `translateZ(${(-T * i / N).toFixed(2)}px)`; ph.appendChild(s); }
+const back = document.createElement("div"); back.className = "face back"; back.style.transform = `translateZ(${-T}px) rotateY(180deg)`;
+back.innerHTML = `<div class="cam"><i style="left:10%;top:10%"></i><i style="left:54%;top:10%"></i><i style="left:10%;top:54%"></i></div><div class="mark"></div>`;
+ph.appendChild(back);
+const front = document.createElement("div"); front.className = "face front"; front.style.transform = "translateZ(0.5px)";
+front.innerHTML = `<div class="screen"><img src="${CONFIG.screen}" alt=""></div><div class="island"></div><div class="glare"></div>`;
+ph.appendChild(front);
+ph.style.transformOrigin = `50% 50% ${-T / 2}px`;
+
+const title = document.getElementById("title");
+title.innerHTML = CONFIG.title; title.style.fontSize = (W * 0.085) + "px"; title.style.top = (cy + PH * 0.6) + "px";
+
+const glare = front.querySelector(".glare");
+const tl = gsap.timeline({ paused: true });
+const spinEnd = 0.1 + CONFIG.spinTime;
+// the spin: from its back to a three-quarter view, rising into place; one long expo.out
+tl.fromTo(ph, { rotationY: CONFIG.fromAngle, rotationX: CONFIG.tiltX + 16, scale: 0.82 },
+  { rotationY: CONFIG.restAngle, rotationX: CONFIG.tiltX, scale: 1, duration: CONFIG.spinTime, ease: "expo.out",
+    onUpdate: () => glareAt() }, 0.1);
+tl.fromTo(fl, { y: H * 0.12 }, { y: 0, duration: CONFIG.spinTime, ease: "expo.out" }, 0.1);
+// after landing it keeps turning, slowly, and floats: the shot never freezes
+tl.to(ph, { rotationY: CONFIG.restAngle + CONFIG.drift, duration: CONFIG.duration - spinEnd, ease: "sine.inOut", onUpdate: () => glareAt() }, spinEnd);
+tl.to(fl, { y: -CONFIG.bobPx, duration: (CONFIG.duration - spinEnd) / 2, ease: "sine.inOut", yoyo: true, repeat: 1 }, spinEnd);
+tl.fromTo(floor, { opacity: 0, scaleX: 0.6 }, { opacity: 1, scaleX: 1, duration: CONFIG.spinTime, ease: "expo.out" }, 0.1);
+tl.fromTo("#halo", { scale: 0.7, opacity: 0.4 }, { scale: 1, opacity: 1, duration: CONFIG.spinTime * 1.2, ease: "power2.out" }, 0);
+if (CONFIG.title) tl.fromTo(title, { opacity: 0, y: W * 0.03, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.55, ease: "power4.out" }, CONFIG.titleAt);
+// the glare slides across the glass with the angle, so the turn reads as light on a real surface
+function glareAt() { const a = gsap.getProperty(ph, "rotationY"); glare.style.backgroundPosition = `${(50 + a * 1.6).toFixed(1)}% 0`; }
+tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+window.__hf.buildReady["screen"] = front.querySelector("img").decode().catch(() => {});
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

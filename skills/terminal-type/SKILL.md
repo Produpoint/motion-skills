@@ -7,7 +7,7 @@ description: Build a video of a command being typed letter by letter in a termin
 
 **What you get:** a clean terminal window. The cursor blinks, then the command is typed at a human rhythm, a slash
 menu appears and narrows with every key, Enter is pressed, the command moves into the transcript and the first output
-line arrives. 3.2 s, vertical and square; with `transparent: true` and `--prores`, just the window over alpha, to lay
+line arrives, its glyph spinning like Claude Code's own (`spinner`). Typing starts on frame 0. 2.7 s, vertical and square; with `transparent: true` and `--prores`, just the window over alpha, to lay
 over other footage.
 
 ## Steps
