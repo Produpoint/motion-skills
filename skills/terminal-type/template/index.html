@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== terminal-type · a command typed letter by letter in a terminal, with the slash menu and Enter ===== */
+  :root { --bg: #0b0d12; --win: #15171e; --bar: #1d2029; --edge: rgba(255,255,255,.10); --text: #e8e6e3; --dim: #8b8f9c; --accent: #d97757; --sel: #2a2f3d; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--page, var(--bg)); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "JetBrains Mono", monospace; color: var(--text); }
+  #ground { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 55% at 50% 45%, #1a1e2b 0%, var(--bg) 70%); }
+  #win { position: absolute; left: 50%; top: 50%; width: var(--win-w); transform: translate(-50%, -50%); border-radius: 26px; background: var(--win);
+    box-shadow: 0 50px 120px rgba(0,0,0,.55), 0 0 0 1.5px var(--edge); overflow: hidden; }
+  #bar { height: calc(var(--fs) * 1.25); background: var(--bar); display: flex; align-items: center; gap: calc(var(--fs) * .28); padding: 0 calc(var(--fs) * .5); }
+  #bar i { width: calc(var(--fs) * .3); height: calc(var(--fs) * .3); border-radius: 50%; background: #ff5f57; }
+  #bar i:nth-child(2) { background: #febc2e; } #bar i:nth-child(3) { background: #28c840; }
+  #bar span { margin-left: auto; margin-right: auto; font-size: calc(var(--fs) * .42); color: var(--dim); transform: translateX(calc(var(--fs) * -.5)); }
+  #body { padding: calc(var(--fs) * .7) calc(var(--fs) * .6) calc(var(--fs) * .8); }
+  #hello { font-size: calc(var(--fs) * .42); color: var(--dim); margin-bottom: calc(var(--fs) * .6); line-height: 1.5; }
+  #hello b { color: var(--accent); font-weight: 700; }
+  #box { border: 2px solid rgba(255,255,255,.22); border-radius: calc(var(--fs) * .28); padding: calc(var(--fs) * .32) calc(var(--fs) * .4); display: flex; align-items: center; font-size: var(--fs); line-height: 1.2; min-height: calc(var(--fs) * 1.95); }
+  #box .pr { color: var(--dim); margin-right: calc(var(--fs) * .45); }
+  #typed { white-space: pre; }
+  #cursor { display: inline-block; width: .58em; height: 1.12em; background: var(--text); margin-left: 2px; vertical-align: -0.18em; }
+  #below { position: relative; height: calc(var(--fs) * 2.6); }
+  #menu { position: absolute; left: 0; right: 0; top: 0; margin-top: calc(var(--fs) * .3); font-size: calc(var(--fs) * .5); }
+  #menu .it { display: flex; gap: calc(var(--fs) * .5); padding: calc(var(--fs) * .16) calc(var(--fs) * .3); border-radius: calc(var(--fs) * .14); color: var(--dim); white-space: nowrap; overflow: hidden; }
+  #menu .it b { color: var(--text); font-weight: 700; }
+  #menu .it.on { background: var(--sel); }
+  #menu .it.on b { color: var(--accent); }
+  #menu .it em { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+  #out { position: absolute; left: 0; right: 0; top: 0; margin-top: calc(var(--fs) * .45); font-size: calc(var(--fs) * .5); line-height: 1.55; min-height: calc(var(--fs) * 1.6); }
+  #out div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #out .dot { color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3.2" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="3.2"></div>
+  <div id="win" class="clip" data-start="0" data-duration="3.2">
+    <div id="bar"><i></i><i></i><i></i><span id="title"></span></div>
+    <div id="body">
+      <div id="hello"></div>
+      <div id="box"><span class="pr">&gt;</span><span id="typed"></span><span id="cursor"></span></div>
+      <div id="below"><div id="menu"></div><div id="out"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  command: "/orbit-cards",                 // what gets typed
+  menu: [                                  // the slash menu that filters while typing ([] for none); the first is selected
+    ["/orbit-cards", "Screenshots float as cards in one slow 3D orbit"],
+    ["/particle-logo", "Dots swirl into your logo and break apart"],
+    ["/spring-pop", "An interface builds itself with springs"],
+  ],
+  output: ["⏺ Building the orbit scene…"],  // lines that appear after Enter ([] for none)
+  hello: "<b>✻</b> Claude Code &nbsp;·&nbsp; ~/my-project",   // the dim line above the input box ("" for none)
+  title: "my-project",                     // window title
+  fontSize: 0.064,                         // input text size as a share of the frame width (0.06 to 0.075 reads on a phone)
+  winWidth: 0.9,                           // window width as a share of the frame width
+  startAt: 0.35,                           // seconds of blinking cursor before the first key (frame 0 already shows the window)
+  cps: 15,                                 // characters per second (12 to 18 feels human)
+  jitter: 0.35,                            // share of random variation in key timing (seeded)
+  enterHold: 0.35,                         // pause after the last key before Enter
+  duration: 3.2,
+  transparent: false,                      // true: no ground, just the window (render with --prores for alpha)
+  seed: 3,
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height;
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+css.setProperty("--fs", (W * CONFIG.fontSize) + "px"); css.setProperty("--win-w", (W * CONFIG.winWidth) + "px");
+if (CONFIG.transparent) { css.setProperty("--page", "transparent"); document.getElementById("ground").style.display = "none"; }
+document.getElementById("title").textContent = CONFIG.title;
+const hello = document.getElementById("hello"); if (CONFIG.hello) hello.innerHTML = CONFIG.hello; else hello.remove();
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(CONFIG.seed);
+// key times: human rhythm, seeded; a slightly longer beat after "/" and before the last character
+const keys = []; let t = CONFIG.startAt;
+[...CONFIG.command].forEach((c, i) => { keys.push(t); t += (1 / CONFIG.cps) * (1 + (rnd() - .5) * 2 * CONFIG.jitter) * (i === 0 ? 1.6 : 1); });
+const typedEnd = keys[keys.length - 1];
+const enterAt = typedEnd + CONFIG.enterHold;
+
+const typed = document.getElementById("typed"), cursor = document.getElementById("cursor"), menu = document.getElementById("menu"), out = document.getElementById("out");
+function renderAt(time) {
+  const n = keys.filter(k => k <= time).length;
+  const text = CONFIG.command.slice(0, n);
+  const entered = time >= enterAt;
+  typed.textContent = entered ? "" : text;
+  // the cursor blinks only while idle (530 ms on/off); solid while keys are coming
+  const typing = n > 0 && time < typedEnd + 0.4;
+  cursor.style.opacity = entered ? (Math.floor((time - enterAt) / 0.53) % 2 ? 0 : 1) : (typing ? 1 : (Math.floor(time / 0.53) % 2 ? 0 : 1));
+  // slash menu: appears on "/", filters by what is typed, first match selected
+  menu.innerHTML = "";
+  if (!entered && text.startsWith("/") && CONFIG.menu.length) {
+    const q = text.toLowerCase();
+    const items = CONFIG.menu.filter(([c]) => c.toLowerCase().startsWith(q));
+    (items.length ? items : CONFIG.menu.slice(0, 1)).slice(0, 4).forEach(([c, d], i) => {
+      const el = document.createElement("div"); el.className = "it" + (i === 0 ? " on" : ""); el.innerHTML = `<b>${c}</b><em>${d}</em>`; menu.appendChild(el);
+    });
+  }
+  // after Enter: the command moves into the transcript, the output lines arrive one by one
+  out.innerHTML = "";
+  if (entered) {
+    const sent = document.createElement("div"); sent.innerHTML = `<span style="color:var(--dim)">&gt;</span> ${CONFIG.command}`; out.appendChild(sent);
+    CONFIG.output.forEach((line, i) => { if (time >= enterAt + 0.25 + i * 0.3) { const d = document.createElement("div"); d.innerHTML = line.replace(/^⏺/, '<span class="dot">⏺</span>'); out.appendChild(d); } });
+  }
+  // a small press on Enter
+  const p = Math.max(0, 1 - Math.abs(time - enterAt) / 0.08);
+  document.getElementById("box").style.borderColor = `rgba(255,255,255,${(0.22 + 0.35 * p).toFixed(3)})`;
+}
+const tl = gsap.timeline({ paused: true });
+tl.fromTo("#win", { scale: 0.97 }, { scale: 1, duration: 0.6, ease: "expo.out" }, 0);
+tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+window.addEventListener("hf-seek", e => renderAt(e.detail.time));
+renderAt(0);
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>
