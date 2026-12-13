@@ -1,0 +1,15 @@
+{
+  "name": "motion-skills",
+  "owner": { "name": "Produpoint" },
+  "metadata": { "description": "Free motion-design skills for Claude Code by Produpoint." },
+  "plugins": [
+    {
+      "name": "motion-skills",
+      "source": "./",
+      "description": "High-end motion design as Claude Code skills: floating 3D cards, particle logos, spring UI builds, parallax screenshots, kinetic type and more. Each skill builds a HyperFrames scene and renders it to video.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "keywords": ["motion-design", "animation", "video", "hyperframes"]
+    }
+  ]
+}

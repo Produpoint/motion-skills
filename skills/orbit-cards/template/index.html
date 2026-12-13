@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== orbit-cards · cards float in one slow 3D orbit, depth of field by distance ===== */
+  :root { --bg-1: #1a2547; --bg-2: #05070d; --glow: #ff6b1a; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--bg-2); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, system-ui, sans-serif; }
+  #ground { position: absolute; inset: 0;
+    background: radial-gradient(ellipse 70% 45% at 50% 46%, var(--bg-1) 0%, #0b1022 55%, var(--bg-2) 100%); }
+  #glow { position: absolute; left: 50%; top: 50%; width: 120vmin; height: 120vmin; margin: -60vmin 0 0 -60vmin; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--glow) 26%, transparent) 0%, transparent 62%); opacity: .55; }
+  #floor { position: absolute; left: -20%; right: -20%; height: 60%; bottom: -12%;
+    background: radial-gradient(ellipse 50% 38% at 50% 30%, rgba(120,150,255,.10), transparent 70%); }
+  #stage { position: absolute; inset: 0; perspective: var(--persp, 1800px); perspective-origin: 50% 46%; }
+  .card { position: absolute; left: 50%; top: 50%; border-radius: var(--radius, 26px); overflow: hidden;
+    background: #0d1426; box-shadow: 0 40px 90px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.14) inset;
+    will-change: transform, filter; backface-visibility: hidden; }
+  .card img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .card .sheen { position: absolute; inset: -40%; pointer-events: none; mix-blend-mode: screen;
+    background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.22) 50%, transparent 62%); }
+  .shadow { position: absolute; left: 50%; top: 50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 70% at 50% 48%, transparent 55%, rgba(0,0,0,.6) 100%); }
+  /* built-in demo cards, used only when CONFIG.images is empty */
+  .demo { width: 100%; height: 100%; padding: 7%; color: #e9eefc; display: flex; flex-direction: column; gap: 6%;
+    background: linear-gradient(160deg, #1b2648, #0d1426); }
+  .demo h4 { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+  .demo .bar { height: 14px; border-radius: 7px; background: rgba(255,255,255,.14); }
+  .demo .bar.acc { background: var(--glow); }
+  .demo .chart { flex: 1; display: flex; align-items: flex-end; gap: 5%; }
+  .demo .chart i { flex: 1; border-radius: 8px 8px 2px 2px; background: linear-gradient(#ff8a4a, #ff6b1a); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="6"></div>
+  <div id="glow" class="clip" data-start="0" data-duration="6"></div>
+  <div id="floor" class="clip" data-start="0" data-duration="6"></div>
+  <div id="stage" class="clip" data-start="0" data-duration="6" data-layout-allow-overflow data-layout-allow-overlap></div>
+  <div id="vignette" class="clip" data-start="0" data-duration="6"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  // Your screenshots, in assets/. Leave [] to use the built-in demo cards.
+  images: [],
+  cardAspect: 16 / 10,     // width / height of every card (images are cropped to it with object-fit: cover)
+  cardWidth: 0.66,         // card width as a share of the frame's SHORT side
+  count: 8,                // cards on the ring (6 to 9 reads best; images repeat to fill)
+  rows: 1,                 // rings stacked on top of each other (2 suits a very tall frame with many images)
+  rowGap: 0.24,            // vertical distance between ring centres, as a share of the frame height
+  radius: 0.86,            // ring radius as a share of the short side
+  tilt: 27,                // camera height in degrees: 10 = side view, 25 = high view
+  degPerSec: 14,           // ONE orbit speed for every card (10 to 18 reads as premium; over 25 is a carousel)
+  bobPx: 16,               // light float on each card, out of step with the others
+  bobPeriod: 3.6,          // seconds per float cycle
+  focusBlur: 9,            // px of blur on the farthest card (near cards stay sharp)
+  fog: 0.45,               // how much the far cards darken (0 to 0.7)
+  faceCamera: 0.65,        // 0 = cards face out from the centre (edge-on at the sides), 1 = always face the camera
+  intro: 1.1,              // seconds the ring takes to open from a tight cluster (frame 0 is never empty)
+  push: 0.22,              // the one camera move: a slow dolly-in, as a share of the ring radius
+  duration: 6,
+  colors: { bg1: "#1a2547", bg2: "#05070d", glow: "#ff6b1a" },
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+css.setProperty("--bg-1", CONFIG.colors.bg1); css.setProperty("--bg-2", CONFIG.colors.bg2); css.setProperty("--glow", CONFIG.colors.glow);
+css.setProperty("--persp", (S * 1.9) + "px");
+
+// seeded random (no Math.random: every frame must be a pure function of time)
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(7);
+
+const DEMO = [
+  `<div class="demo"><h4>Weekly reach</h4><div class="chart"><i style="height:40%"></i><i style="height:62%"></i><i style="height:48%"></i><i style="height:80%"></i><i style="height:95%"></i></div></div>`,
+  `<div class="demo"><h4>Ship list</h4><div class="bar acc" style="width:80%"></div><div class="bar" style="width:64%"></div><div class="bar" style="width:72%"></div><div class="bar" style="width:40%"></div></div>`,
+  `<div class="demo" style="background:linear-gradient(160deg,#ff8a4a,#ff5a0a)"><h4 style="font-size:64px;line-height:1">+248%</h4><div class="bar" style="width:70%;background:rgba(255,255,255,.4)"></div></div>`,
+  `<div class="demo"><h4>Onboarding</h4><div class="bar" style="width:90%"></div><div class="bar acc" style="width:55%"></div><div class="bar" style="width:75%"></div></div>`,
+  `<div class="demo" style="background:linear-gradient(160deg,#eef1f7,#cfd6e6);color:#16213b"><h4>Design system</h4><div class="bar" style="width:60%;background:#16213b33"></div><div class="bar acc" style="width:35%"></div></div>`,
+  `<div class="demo"><h4>Deploys</h4><div class="chart"><i style="height:70%"></i><i style="height:30%"></i><i style="height:85%"></i><i style="height:55%"></i></div></div>`,
+];
+
+const n = CONFIG.count || Math.max(CONFIG.images.length || DEMO.length, 6);
+const rows = CONFIG.rows;
+const cw = S * CONFIG.cardWidth, ch = cw / CONFIG.cardAspect, R = S * CONFIG.radius;
+const stage = document.getElementById("stage");
+const cards = [];
+for (let i = 0; i < n * rows; i++) {
+  const sh = document.createElement("div"); sh.className = "shadow"; stage.appendChild(sh);
+  const el = document.createElement("div"); el.className = "card";
+  el.style.width = cw + "px"; el.style.height = ch + "px"; el.style.marginLeft = (-cw / 2) + "px"; el.style.marginTop = (-ch / 2) + "px";
+  el.innerHTML = (CONFIG.images.length ? `<img src="${CONFIG.images[i % CONFIG.images.length]}" alt="">` : DEMO[i % DEMO.length]) + `<div class="sheen"></div>`;
+  stage.appendChild(el);
+  const row = Math.floor(i / n), slot = i % n;
+  cards.push({ el, sh, sheen: el.querySelector(".sheen"), phase: rnd() * Math.PI * 2, lift: (rnd() - .5) * 0.06 * S,
+    row, slot, rowY: (row - (rows - 1) / 2) * CONFIG.rowGap * H, rowOff: row % 2 ? Math.PI / n : 0 });
+}
+
+// eases written as pure functions of t
+const expoOut = x => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+const inOut2 = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+function renderAt(t) {
+  const open = expoOut(clamp01(t / CONFIG.intro));                        // ring opens from a cluster
+  const dolly = CONFIG.push * R * inOut2(clamp01(t / CONFIG.duration));   // the one camera move
+  const spin = (CONFIG.degPerSec * t - (1 - open) * 40) * Math.PI / 180;  // a little extra turn while opening
+  const tilt = CONFIG.tilt * Math.PI / 180;
+  const items = cards.map(c => {
+    const a = spin + c.slot * Math.PI * 2 / n + c.rowOff;
+    const r = R * (0.35 + 0.65 * open);
+    const x = Math.sin(a) * r, zRing = Math.cos(a) * r;                  // ring in its floor plane, +z toward camera
+    const yBob = Math.sin(t * 2 * Math.PI / CONFIG.bobPeriod + c.phase) * CONFIG.bobPx + c.lift;
+    const y = c.rowY + zRing * Math.sin(tilt) + yBob;                    // camera above the ring: near cards sit lower
+    const z = zRing * Math.cos(tilt) - R + dolly;                         // nearest card at the screen plane
+    const depth = (Math.cos(a) + 1) / 2;                                  // 1 = nearest, 0 = farthest
+    return { c, x, y, z, a, depth };
+  });
+  items.sort((p, q) => p.z - q.z).forEach((p, k) => {
+    const yaw = -(((p.a % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * (1 - CONFIG.faceCamera) * 180 / Math.PI;
+    const far = 1 - p.depth;
+    const blur = CONFIG.focusBlur * Math.pow(far, 1.5);
+    const bright = 1 - CONFIG.fog * far;
+    p.c.el.style.zIndex = 10 + k * 2; p.c.sh.style.zIndex = 9 + k * 2;
+    p.c.el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, ${p.z.toFixed(2)}px) rotateY(${yaw.toFixed(2)}deg) rotateX(${(-CONFIG.tilt * 0.35).toFixed(2)}deg)`;
+    p.c.el.style.filter = `blur(${blur.toFixed(2)}px) brightness(${bright.toFixed(3)})`;
+    p.c.sheen.style.transform = `translateX(${(yaw * 1.4).toFixed(1)}%)`;
+    // soft contact shadow under each card
+    p.c.sh.style.width = (cw * 0.9) + "px"; p.c.sh.style.height = (ch * 0.2) + "px";
+    p.c.sh.style.marginLeft = (-cw * 0.45) + "px"; p.c.sh.style.marginTop = (-ch * 0.1) + "px";
+    p.c.sh.style.transform = `translate3d(${p.x.toFixed(2)}px, ${(p.y - p.c.lift * 0 + ch * 0.62 + CONFIG.bobPx).toFixed(2)}px, ${p.z.toFixed(2)}px)`;
+    p.c.sh.style.opacity = (0.25 + 0.4 * p.depth).toFixed(3);
+    p.c.sh.style.filter = `blur(${(16 + 10 * far).toFixed(1)}px)`;
+  });
+  document.getElementById("glow").style.transform = `scale(${(0.9 + 0.1 * open).toFixed(4)})`;
+}
+
+// HyperFrames: a paused GSAP timeline sets the length; the scene is drawn from time in hf-seek.
+const tl = gsap.timeline({ paused: true });
+tl.to({}, { duration: CONFIG.duration }, 0);
+window.addEventListener("hf-seek", e => renderAt(e.detail.time));
+window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+window.__hf.buildReady["images"] = Promise.all([...document.images].map(img => img.decode().catch(() => {}))).then(() => renderAt(0));
+renderAt(0);
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

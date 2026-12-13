@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== depth-tilt · a flat screenshot splits into parallax layers under one camera move ===== */
+  :root { --bg-1: #1b2547; --bg-2: #05070d; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: var(--bg-2); }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  #ground { position: absolute; inset: 0; background: radial-gradient(ellipse 80% 55% at 50% 50%, var(--bg-1) 0%, #0a0f1f 55%, var(--bg-2) 100%); }
+  #cam { position: absolute; inset: 0; perspective: var(--persp); perspective-origin: 50% 50%; }
+  #world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+  .plane { position: absolute; left: 0; top: 0; background-repeat: no-repeat; transform-style: preserve-3d; border-radius: var(--r); }
+  #base { box-shadow: 0 60px 140px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.08); overflow: hidden; }
+  .hole { position: absolute; background: rgba(4,6,12,.82); border-radius: 14px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.06); }
+  .layer { border-radius: 16px; box-shadow: 0 0 0 1.5px rgba(255,255,255,var(--edge, 0)); }
+  .layer .shade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: calc(var(--edge, 0) * 4.5);
+    background: linear-gradient(160deg, rgba(255,255,255,.16), transparent 40%); }
+  .drop { position: absolute; border-radius: 18px; background: rgba(0,0,0,.6); }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 85% 70% at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="6"></div>
+  <div id="cam" class="clip" data-start="0" data-duration="6" data-layout-allow-overflow data-layout-allow-overlap><div id="world"></div></div>
+  <div id="vignette" class="clip" data-start="0" data-duration="6"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  image: "assets/screen.jpg",       // one flat screenshot in assets/
+  // 3 to 5 layers cut from the screenshot: [x, y, w, h] as shares of the image (0..1), lift in px of depth (40 to 220;
+  // more lift than the gap to the next piece makes layers slide over each other).
+  // Order from back to front. Cut whole UI pieces (a nav bar, a card, a headline block, a button), with a little margin.
+  layers: [
+    { rect: [0.03, 0.00, 0.94, 0.09], lift: 50 },
+    { rect: [0.05, 0.22, 0.44, 0.38], lift: 100 },
+    { rect: [0.53, 0.30, 0.42, 0.36], lift: 150 },
+    { rect: [0.05, 0.64, 0.30, 0.10], lift: 200 },
+  ],
+  fit: 0.92,               // the flat screenshot's width as a share of the frame width at the start
+  radius: 22,              // corner radius of the base screenshot
+  duration: 6,
+  // the ONE camera move, from flat (frame 0 is the plain screenshot) to this angle, eased both ways
+  camera: { rotateX: 34, rotateZ: 20, scale: 1.08, y: -0.02 },   // rotateZ > 0 lifts the left side: point the busy side up
+  liftStart: 0.35, liftStagger: 0.12, liftTime: 1.6,   // layers rise back to front, each on a long ease-out
+  shadow: 0.9,             // soft drop-shadow strength under each layer (grows with its lift)
+  colors: { bg1: "#1b2547", bg2: "#05070d" },
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const css = document.documentElement.style;
+css.setProperty("--bg-1", CONFIG.colors.bg1); css.setProperty("--bg-2", CONFIG.colors.bg2);
+css.setProperty("--persp", (Math.max(W, H) * 1.6) + "px"); css.setProperty("--r", CONFIG.radius + "px");
+
+const tl = gsap.timeline({ paused: true });
+window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+window.__hf.buildReady["image"] = (async () => {
+  const img = new Image(); img.src = CONFIG.image; await img.decode();
+  const iw = W * CONFIG.fit, ih = iw * img.naturalHeight / img.naturalWidth;
+  const world = document.getElementById("world");
+  world.style.width = iw + "px"; world.style.height = ih + "px"; world.style.marginLeft = (-iw / 2) + "px"; world.style.marginTop = (-ih / 2) + "px";
+  const bg = el => { el.style.backgroundImage = `url(${CONFIG.image})`; el.style.backgroundSize = `${iw}px ${ih}px`; };
+  const base = document.createElement("div"); base.id = "base"; base.className = "plane"; base.style.width = iw + "px"; base.style.height = ih + "px"; bg(base); world.appendChild(base);
+  // keep the tilted plane inside the frame: its turned footprint must fit the width with a margin
+  const a = Math.abs(CONFIG.camera.rotateZ) * Math.PI / 180;
+  const foot = iw * Math.cos(a) + ih * Math.cos(CONFIG.camera.rotateX * Math.PI / 180) * Math.sin(a);
+  const scale = Math.min(1.25, (W * 0.98) / foot);
+  tl.fromTo(world, { rotationX: 0, rotationZ: 0, scale: 1, y: 0 },
+    { rotationX: CONFIG.camera.rotateX, rotationZ: CONFIG.camera.rotateZ, scale: CONFIG.camera.scale * scale, y: H * CONFIG.camera.y, duration: CONFIG.duration, ease: "power2.inOut" }, 0);
+  CONFIG.layers.forEach((L, i) => {
+    const [x, y, w, h] = L.rect, px = x * iw, py = y * ih, pw = w * iw, ph = h * ih;
+    const hole = document.createElement("div"); hole.className = "hole";
+    Object.assign(hole.style, { left: px + "px", top: py + "px", width: pw + "px", height: ph + "px" }); base.appendChild(hole);
+    const drop = document.createElement("div"); drop.className = "drop plane";
+    Object.assign(drop.style, { left: px + "px", top: py + "px", width: pw + "px", height: ph + "px" }); world.appendChild(drop);
+    const el = document.createElement("div"); el.className = "plane layer"; bg(el);
+    Object.assign(el.style, { left: px + "px", top: py + "px", width: pw + "px", height: ph + "px", backgroundPosition: `${-px}px ${-py}px` });
+    el.innerHTML = '<div class="shade"></div>'; world.appendChild(el);
+    const at = CONFIG.liftStart + i * CONFIG.liftStagger;
+    tl.fromTo(el, { z: 0.5, "--edge": 0 }, { z: L.lift, "--edge": 0.22, duration: CONFIG.liftTime, ease: "expo.out" }, at);
+    tl.fromTo(hole, { opacity: 0 }, { opacity: 1, duration: CONFIG.liftTime * 0.4, ease: "power2.out" }, at);
+    tl.fromTo(drop, { z: 0.2, opacity: 0, filter: "blur(2px)", x: 0, y: 0 },
+      { z: 0.3, opacity: CONFIG.shadow * 0.55, filter: `blur(${(10 + L.lift * 0.12).toFixed(0)}px)`, x: L.lift * 0.10, y: L.lift * 0.18, duration: CONFIG.liftTime, ease: "expo.out" }, at);
+  });
+  tl.to({}, { duration: 0.001 }, CONFIG.duration - 0.001);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>

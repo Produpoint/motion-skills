@@ -1,0 +1,30 @@
+# How every motion-skills scene is made
+
+Every skill in this pack works the same way. The skill's own `SKILL.md` says what to change; this page is the shared loop.
+
+1. **Setup check (first run only, a second after that):** `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
+   - If it prints `MISSING` for FFmpeg, show the user the install line it printed and ask before running it.
+   - Node.js and HyperFrames' Chrome are checked and fetched by the script itself.
+2. **Copy the template** into the user's project, in a new folder named after the skill (add `-2`, `-3` if it exists):
+   `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/<skill>/template" ./<skill>`. Never edit the plugin's own copy.
+3. **Put the user's material in `assets/`** (screenshots, a logo, words). If they gave none, the template's demo content
+   is used: say so in one line and go on. Do not stop to ask unless the skill says the material is required.
+4. **Edit the `CONFIG` block only**, at the top of the scene's `<script>`. Each line says what it does and its good range.
+   Change the scene's code only when the request truly needs it, and keep every rule in the skill's craft section.
+5. **Check:** `npx -y hyperframes@0.10.40 check` in the scene folder. Fix every error.
+6. **Look before rendering:** `npx -y hyperframes@0.10.40 snapshot --at <3 to 5 times> --no-end -o snaps`, then open
+   `snaps/contact-sheet.jpg` and judge it as a viewer would (is frame 0 already interesting, is anything cut off, is the
+   motion the skill promises visible). Fix and look again.
+7. **Render:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./<skill>` writes `renders/<skill>-vertical.mp4`
+   (1080x1920) and `renders/<skill>-square.mp4` (1080x1080). Options: `--formats vertical,square,landscape`,
+   `--quality draft|standard|high`, `--prores` for a ProRes .mov master.
+8. **Report:** the paths of the renders, what was used (which images, which words), and one line on what to change
+   for a different feel (the CONFIG names).
+
+The rules every scene keeps (HyperFrames renders frame by frame, out of order):
+- Everything visible is a function of time. No `Math.random()` (use the seeded `mulberry32`), no `Date.now()`, no timers
+  or `requestAnimationFrame` as a clock.
+- GSAP timelines are created `{ paused: true }` and registered on `window.__timelines["main"]` last.
+- Canvas and 3D scenes draw in an `hf-seek` listener from `e.detail.time`; heavy setup goes in a
+  `window.__hf.buildReady[...]` promise.
+- Sizes are read from the root's `data-width` / `data-height`, so the same scene renders vertical and square.

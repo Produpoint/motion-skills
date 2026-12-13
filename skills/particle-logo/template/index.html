@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== particle-logo · thousands of dots swirl, gather into a logo, then break apart ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: #04060c; }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  #ground { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 55% at 50% 48%, #121a33 0%, #070a14 55%, #020306 100%); }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 85% 70% at 50% 48%, transparent 55%, rgba(0,0,0,.65) 100%); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="6.5" data-width="1080" data-height="1920">
+  <div id="ground" class="clip" data-start="0" data-duration="6.5"></div>
+  <canvas id="fx" class="clip" data-start="0" data-duration="6.5"></canvas>
+  <div id="vignette" class="clip" data-start="0" data-duration="6.5"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  logo: "assets/logo.svg",   // your logo (SVG or PNG with a transparent background) in assets/
+  logoWidth: 0.62,            // logo width as a share of the frame's short side
+  wordmark: [],               // optional word under the logo, e.g. [{ text: "acme", color: "#ffffff" }, { text: ".ai", color: "#ff6b1a" }]
+  wordFont: "900 {px}px Inter",
+  wordSize: 0.16,             // wordmark cap height as a share of the logo width
+  logoColor: "",              // "" keeps the logo's own colours; or one colour for every dot, e.g. "#ff6b1a"
+  particles: 9000,            // 6000 to 12000; more = a crisper logo
+  dotPx: 2.4,                 // dot size
+  sparkle: 0.12,              // share of dots that burn white-hot
+  glow: 0.85,                 // bloom strength 0 to 1.2 (dark ground makes the dots glow)
+  swirl: 1.0,                 // strength of the curl-noise flow
+  // the beats, in seconds
+  gatherStart: 1.2, gatherEnd: 3.1,   // dots ease into the shape, outer ones a little later (stagger)
+  breakStart: 4.5,                    // the logo holds dead still in between, then breaks apart
+  duration: 6.5,
+  push: 0.08,                 // the one camera move: a slow push-in over the whole shot
+  seed: 11,
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const cv = document.getElementById("fx"); cv.width = W; cv.height = H;
+const ctx = cv.getContext("2d");
+const glowCv = document.createElement("canvas"); glowCv.width = W / 2; glowCv.height = H / 2;
+const gctx = glowCv.getContext("2d");
+
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease3 = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // power3.inOut: gathering
+const easeIn2 = x => x * x;                                                         // leaving accelerates
+
+// A smooth, divergence-free flow: the curl of a sum-of-sines stream function (cheap curl noise).
+const K = []; { const r = mulberry32(CONFIG.seed * 31); for (let k = 0; k < 5; k++) K.push({ fx: (0.6 + r() * 1.8) / S * 3, fy: (0.6 + r() * 1.8) / S * 3, p: r() * 6.28, q: r() * 6.28, a: 1 / (k + 1), w: 0.2 + r() * 0.5 }); }
+function curl(x, y, t) {
+  let vx = 0, vy = 0;
+  for (const k of K) {                       // psi = a sin(fx x + p + w t) sin(fy y + q - w t)
+    const sx = Math.sin(k.fx * x + k.p + k.w * t), cx = Math.cos(k.fx * x + k.p + k.w * t);
+    const sy = Math.sin(k.fy * y + k.q - k.w * t), cy = Math.cos(k.fy * y + k.q - k.w * t);
+    vx += k.a * sx * cy * k.fy;              //  d psi / dy
+    vy -= k.a * cx * sy * k.fx;              // -d psi / dx
+  }
+  return [vx, vy];
+}
+
+let N = 0, tx, ty, col, hot, delay, simA, simB, FR, frames;
+async function build() {
+  // 1. draw the logo (and wordmark) on an offscreen canvas and sample its filled pixels
+  const img = new Image(); img.src = CONFIG.logo; await img.decode();
+  const lw = S * CONFIG.logoWidth, lh = lw * (img.naturalHeight || 100) / (img.naturalWidth || 100);
+  let wordH = 0;
+  if (CONFIG.wordmark.length) { await document.fonts.load(CONFIG.wordFont.replace("{px}", 100)); wordH = lw * CONFIG.wordSize; }
+  const totalH = lh + (wordH ? wordH * 1.9 : 0);
+  const off = document.createElement("canvas"); off.width = W; off.height = H;
+  const o = off.getContext("2d");
+  const top = H * 0.48 - totalH / 2;
+  o.drawImage(img, (W - lw) / 2, top, lw, lh);
+  if (wordH) {
+    const px = wordH / 0.72; o.font = CONFIG.wordFont.replace("{px}", px.toFixed(1)); o.textBaseline = "alphabetic";
+    const widths = CONFIG.wordmark.map(p => o.measureText(p.text).width), total = widths.reduce((a, b) => a + b, 0);
+    let x = (W - total) / 2; const y = top + lh + wordH * 1.9;
+    CONFIG.wordmark.forEach((p, i) => { o.fillStyle = p.color; o.fillText(p.text, x, y); x += widths[i]; });
+  }
+  const data = o.getImageData(0, 0, W, H).data;
+  let filled = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 140) filled++;
+  const step = Math.max(1, Math.sqrt(filled / CONFIG.particles));
+  const pts = [];
+  const r = mulberry32(CONFIG.seed);
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+    const xi = Math.min(W - 1, Math.round(x + (r() - .5) * step * .6)), yi = Math.min(H - 1, Math.round(y + (r() - .5) * step * .6));
+    const k = (yi * W + xi) * 4;
+    if (data[k + 3] > 140) pts.push([xi, yi, data[k], data[k + 1], data[k + 2]]);
+  }
+  N = pts.length;
+  tx = new Float32Array(N); ty = new Float32Array(N); col = new Array(N); hot = new Uint8Array(N); delay = new Float32Array(N);
+  const cxL = W / 2, cyL = H * 0.48, maxD = Math.hypot(lw, totalH) / 2;
+  pts.forEach((p, i) => {
+    tx[i] = p[0]; ty[i] = p[1];
+    hot[i] = r() < CONFIG.sparkle ? 1 : 0;
+    col[i] = CONFIG.logoColor || `rgb(${p[2]},${p[3]},${p[4]})`;
+    delay[i] = 0.55 * Math.hypot(p[0] - cxL, p[1] - cyL) / maxD + 0.25 * r();   // outer dots land later
+  });
+  // 2. simulate once at load (positions per frame), so every rendered frame is a lookup
+  FR = 60; frames = Math.ceil(CONFIG.duration * FR) + 2;
+  simA = new Float32Array(N * frames * 2);   // the swirl: dots flowing around the centre
+  simB = new Float32Array(N * frames * 2);   // the break: dots leaving the logo along the flow
+  const dt = 1 / FR, sp = S * 0.22 * CONFIG.swirl;
+  for (let i = 0; i < N; i++) {
+    const a = r() * 6.283, rad = S * (0.18 + 0.75 * Math.sqrt(r()));
+    let x = cxL + Math.cos(a) * rad, y = cyL + Math.sin(a) * rad * 1.15;
+    let bx = tx[i], by = ty[i];
+    const ox = (tx[i] - cxL) / S, oy = (ty[i] - cyL) / S, kick = 0.6 + r() * 0.8;
+    for (let f = 0; f < frames; f++) {
+      const t = f * dt, j = (i * frames + f) * 2;
+      simA[j] = x; simA[j + 1] = y;
+      simB[j] = bx; simB[j + 1] = by;
+      // swirl: curl flow + a vortex around the centre that keeps the cloud together
+      const [vx, vy] = curl(x, y, t);
+      const dx = x - cxL, dy = y - cyL, d = Math.hypot(dx, dy) + 1;
+      x += (vx * sp + (-dy / d) * sp * 0.9 - dx * 0.25) * dt;
+      y += (vy * sp + (dx / d) * sp * 0.9 - dy * 0.25) * dt;
+      // break: only starts moving after breakStart; outward push + the same flow, accelerating
+      if (t > CONFIG.breakStart) {
+        const tb = t - CONFIG.breakStart, [ux, uy] = curl(bx, by, t);
+        bx += (ux * sp * 1.6 + ox * S * 1.4 * kick * tb) * dt;
+        by += (uy * sp * 1.6 + oy * S * 1.4 * kick * tb - S * 0.05 * tb) * dt;
+      }
+    }
+  }
+  renderAt(0);
+}
+
+function sample(sim, i, t) {
+  const fpos = Math.max(0, Math.min(frames - 1.001, t * FR)), f = Math.floor(fpos), u = fpos - f, j = (i * frames + f) * 2;
+  return [sim[j] + (sim[j + 2] - sim[j]) * u, sim[j + 1] + (sim[j + 3] - sim[j + 1]) * u];
+}
+function pos(i, t) {
+  const g = clamp01((t - CONFIG.gatherStart - delay[i] * (CONFIG.gatherEnd - CONFIG.gatherStart) * 0.45) / ((CONFIG.gatherEnd - CONFIG.gatherStart) * 0.55));
+  const e = ease3(g);
+  if (t < CONFIG.breakStart) {
+    const [ax, ay] = sample(simA, i, t);
+    return [ax + (tx[i] - ax) * e, ay + (ty[i] - ay) * e];
+  }
+  return sample(simB, i, t);
+}
+
+function renderAt(t) {
+  if (!N) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  const push = 1 + CONFIG.push * ease3(clamp01(t / CONFIG.duration));
+  ctx.setTransform(push, 0, 0, push, W / 2 * (1 - push), H * 0.48 * (1 - push));
+  ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  const lead = 1 / 60;                                        // motion streak: from where the dot was 1/60 s ago
+  const fadeOut = 1 - clamp01((t - CONFIG.breakStart - 0.6) / (CONFIG.duration - CONFIG.breakStart - 0.6)) * 0.85;
+  for (let i = 0; i < N; i++) {
+    const [x, y] = pos(i, t), [px, py] = pos(i, Math.max(0, t - lead));
+    ctx.strokeStyle = hot[i] ? "#fff6ec" : col[i];
+    ctx.globalAlpha = (hot[i] ? 1 : 0.85) * fadeOut;
+    ctx.lineWidth = CONFIG.dotPx * (hot[i] ? 1.15 : 1);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x + 0.01, y + 0.01); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // bloom: a blurred, half-size copy added on top keeps the glow on the bright points only
+  if (CONFIG.glow > 0) {
+    gctx.setTransform(1, 0, 0, 1, 0, 0); gctx.globalCompositeOperation = "copy"; gctx.filter = "none";
+    gctx.drawImage(cv, 0, 0, W / 2, H / 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "lighter";
+    ctx.filter = `blur(${(S * 0.012).toFixed(1)}px)`; ctx.globalAlpha = CONFIG.glow * 0.7;
+    ctx.drawImage(glowCv, 0, 0, W, H);
+    ctx.filter = `blur(${(S * 0.004).toFixed(1)}px)`; ctx.globalAlpha = CONFIG.glow * 0.5;
+    ctx.drawImage(glowCv, 0, 0, W, H);
+    ctx.filter = "none"; ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+const tl = gsap.timeline({ paused: true });
+tl.to({}, { duration: CONFIG.duration }, 0);
+window.__hf = window.__hf || {}; window.__hf.buildReady = window.__hf.buildReady || {};
+window.__hf.buildReady["particles"] = build();
+window.addEventListener("hf-seek", e => renderAt(e.detail.time));
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = tl;
+</script>
+</body>
+</html>
