@@ -51,7 +51,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 | They say | Change |
 |---|---|
 | the vertical has empty bands top and bottom | raise `radius` inside `tall` (0.8 to 0.95): the wheel grows taller |
-| the same screenshot twice, close together | set `count` inside `tall` to a multiple of your image count, or one that is not (8 for 6 images) so repeats sit apart |
+| the same screenshot twice, close together | set `count` inside `tall` to your image count, a multiple of it, or at least two more (6, 8 or 12 for 6 images; never 7) |
 | too fast / too busy | `degPerSec` 10, `count` 6 |
 | I can't read the screenshots | `faceCamera` 0.8, `focusBlur` 5, `count` 6 (fewer, so each card stays near longer). Raising `cardWidth` makes the near card leave the frame |
 | the vertical looks empty / crowded | tune the `tall` line only: `centerY` (-0.14 moves it up), `rowGap`, `rows: 1` for a single ring |
