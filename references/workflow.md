@@ -10,8 +10,14 @@ Every skill in this pack works the same way. The skill's own `SKILL.md` says wha
 3. **Put the user's material in `assets/`** (screenshots, a logo, words). If they gave none, the template's demo content
    is used: say so in one line and go on. Do not stop to ask unless the skill says the material is required.
 4. **Edit the `CONFIG` block only**, at the top of the scene's `<script>`. Each line says what it does and its good range.
-   Change the scene's code only when the request truly needs it, and keep every rule in the skill's craft section.
-5. **Check:** `npx -y hyperframes@0.10.40 check` in the scene folder. Fix every error.
+   Use your file-edit tool, not `sed -i` (it differs between macOS and Linux). Change the scene's code or CSS only when
+   the request truly needs it (custom UI, longer text), and keep every rule in the skill's craft section.
+   Many scenes carry a `tall: {...}` line: those values replace the others in a 9:16 frame, so the vertical render is
+   laid out for its own shape. Tune the tall values when only the vertical looks off.
+5. **Check:** `npx -y hyperframes@0.10.40 check` in the scene folder. Fix every error. Warnings are expected for these
+   scenes and safe to leave: an empty first frame (the scene draws on seek), elements outside the safe zone (a 3D
+   scene moves past the edges on purpose), nested structure, short on-screen text. HyperFrames also writes a
+   `.hyperframes/` folder of check results into the scene folder; it can be deleted.
 6. **Look before rendering:** `npx -y hyperframes@0.10.40 snapshot --at <3 to 5 times> --no-end -o snaps`, then open
    `snaps/contact-sheet.jpg` and judge it as a viewer would (is frame 0 already interesting, is anything cut off, is the
    motion the skill promises visible). Fix and look again.

@@ -11,7 +11,7 @@ line arrives. 3.2 s, vertical and square; with `transparent: true` and `--prores
 over other footage.
 
 ## Steps
-Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
+Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
 1. Setup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/terminal-type/template" ./terminal-type` (one folder per command:
    `./terminal-type-<name>` when making several).
@@ -36,6 +36,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
 ## Tuning
 | They say | Change |
 |---|---|
+| the menu descriptions are cut with "…" | `stackedMenu: true`: each row shows the name over its wrapped description |
 | faster typing | `cps` 20 |
 | bigger text | `fontSize` 0.075, `winWidth` 0.94 |
 | only the window | `transparent: true`, render with `--prores` |

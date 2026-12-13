@@ -103,7 +103,7 @@ const wide = W / H > 0.8;
 if (wide) ui.classList.add("wide");
 css.setProperty("--ui-w", (wide ? Math.min(W * 0.92, H * 1.25) : W * CONFIG.uiWidth) + "px");
 if (wide) { // reflow: header and CTA span both columns
-  ui.querySelector(".top").style.gridColumn = "1 / -1"; ui.querySelector(".stats").style.gridColumn = "1 / -1"; ui.querySelector(".cta").style.gridColumn = "1 / -1";
+  ui.querySelectorAll(".top, .stats, .cta, [data-span]").forEach(el => el.style.gridColumn = "1 / -1"); // any of them may be missing
 }
 // fit the interface into the frame (measured once, before any tween)
 const box = ui.getBoundingClientRect(), fit = Math.min(1, (H * 0.86) / box.height, (W * 0.94) / box.width);

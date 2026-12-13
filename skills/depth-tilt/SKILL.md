@@ -10,7 +10,7 @@ depth with a soft shadow beneath, while the camera tilts to a three-quarter view
 between the layers is what sells the depth. 6 s, vertical and square.
 
 ## Steps
-Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
+Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
 1. Setup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/depth-tilt/template" ./depth-tilt`
 3. **Material (required):** one screenshot (a website, landing page, app or dashboard). Copy it to
@@ -44,6 +44,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
 | They say | Change |
 |---|---|
 | more 3D | `camera.rotateX` 42, lifts up 30% |
-| it's cut off | `camera.scale` 0.95, `fit` 0.85 |
-| layers overlap | smaller lifts, or fewer layers |
+| it's cut off | `camera.scale` 0.95, `edgeRoom` 0.85 (in a 9:16 frame: the same keys inside `tall`) |
+| the vertical is small / empty | inside `tall`: `camera.rotateZ` up to 45 (the wide plane turns more on its corner and fills the height), `edgeRoom` 1.3 |
+| it sits too high / low | `camera.y`: negative moves it up, as a share of the frame height |
+| layers overlap | smaller lifts, or fewer layers. Order layers from back to front; a layer lifted far more than its neighbour slides over it as the camera turns, so neighbours should differ by about 50 |
 | slower | `duration` 7, `liftTime` 2 |

@@ -10,7 +10,7 @@ outer dots land a little later), the logo holds dead still, then the dots break 
 A slow push-in on a dark ground. 6.5 s, vertical and square.
 
 ## Steps
-Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
+Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
 1. Setup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/particle-logo/template" ./particle-logo`
 3. **Material:** the user's logo as SVG (best) or a PNG with a transparent background, copied to
@@ -41,6 +41,8 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
 ## Tuning
 | They say | Change |
 |---|---|
+| the wordmark is too far from / close to the mark | `wordGap` (0.6 = 60% of the letters' height). The logo file's empty margin is trimmed for you |
+| the file is big | normal: thousands of moving dots compress poorly (20 to 30 MB for 6 s). `--quality draft` for drafts |
 | the logo isn't clear | `particles` up, `dotPx` 2, `logoWidth` 0.7, hold longer (`breakStart` later) |
 | more drama | `swirl` 1.4, `glow` 1.1, `sparkle` 0.2 |
 | calmer | `swirl` 0.7, `gatherEnd` later |

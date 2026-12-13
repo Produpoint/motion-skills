@@ -60,17 +60,22 @@ const CONFIG = {
   bobPx: 16,               // light float on each card, out of step with the others
   bobPeriod: 3.6,          // seconds per float cycle
   focusBlur: 9,            // px of blur on the farthest card (near cards stay sharp)
-  fog: 0.45,               // how much the far cards darken (0 to 0.7)
+  fog: 0.38,               // how much the far cards darken (0 to 0.7)
   faceCamera: 0.65,        // 0 = cards face out from the centre (edge-on at the sides), 1 = always face the camera
   intro: 1.1,              // seconds the ring takes to open from a tight cluster (frame 0 is never empty)
   push: 0.22,              // the one camera move: a slow dolly-in, as a share of the ring radius
   duration: 6,
-  colors: { bg1: "#1a2547", bg2: "#05070d", glow: "#ff6b1a" },
+  colors: { bg1: "#22305c", bg2: "#070a14", glow: "#ff6b1a" },
+  centerY: 0,              // move the whole ring up (-) or down (+), as a share of the frame height
+  // Tall frames (9:16) have room above and below one ring: these values replace the ones above there.
+  // Set tall: null to use the values above in every frame.
+  tall: { rows: 2, rowGap: 0.27, tilt: 22, radius: 0.8, cardWidth: 0.6, centerY: -0.1 },
 };
 /* ======================================================================================= */
 
 const root = document.getElementById("root");
 const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+if (CONFIG.tall && H / W > 1.4) Object.assign(CONFIG, CONFIG.tall);
 root.dataset.duration = CONFIG.duration;
 document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
 const css = document.documentElement.style;
@@ -103,7 +108,7 @@ for (let i = 0; i < n * rows; i++) {
   stage.appendChild(el);
   const row = Math.floor(i / n), slot = i % n;
   cards.push({ el, sh, sheen: el.querySelector(".sheen"), phase: rnd() * Math.PI * 2, lift: (rnd() - .5) * 0.06 * S,
-    row, slot, rowY: (row - (rows - 1) / 2) * CONFIG.rowGap * H, rowOff: row % 2 ? Math.PI / n : 0 });
+    row, slot, rowY: ((row - (rows - 1) / 2) * CONFIG.rowGap + (CONFIG.centerY || 0)) * H, rowOff: row % 2 ? Math.PI / n : 0 });
 }
 
 // eases written as pure functions of t

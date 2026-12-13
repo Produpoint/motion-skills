@@ -10,7 +10,7 @@ bright; the far ones small, soft and darker. Each card floats a little, out of s
 from a tight cluster in the first second, and the camera makes one slow push-in. 6 s, vertical 1080x1920 and square.
 
 ## Steps
-Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
+Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
 1. Setup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/orbit-cards/template" ./orbit-cards`
 3. **Material:** the user's screenshots or images (any size; landscape works best). Copy them into
@@ -36,12 +36,17 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
   little extra turn, so the first frames carry energy.
 - **Camera height** (`tilt`): 20 to 30 degrees shows the ring as an ellipse with near cards low and far cards high,
   which fills a vertical frame. Under 12 the far cards hide behind the near ones.
+- **Each frame shape gets its own layout.** One ring fills a square but leaves a 9:16 frame half empty, so the `tall`
+  line stacks two rings, offset by half a card, and lifts the scene: near cards of the top ring pass in front of the far
+  cards of the bottom one, which reads as real depth instead of a bigger copy.
 - A soft contact shadow under each card and a light sheen that slides across it as it turns make it read as an object.
 
 ## Tuning
 | They say | Change |
 |---|---|
 | too fast / too busy | `degPerSec` 10, `count` 6 |
-| I can't read the screenshots | `cardWidth` up to 0.75, `focusBlur` down to 5, `faceCamera` 0.8 |
+| I can't read the screenshots | `faceCamera` 0.8, `focusBlur` 5, `count` 6 (fewer, so each card stays near longer). Raising `cardWidth` makes the near card leave the frame |
+| the vertical looks empty / crowded | tune the `tall` line only: `centerY` (-0.14 moves it up), `rowGap`, `rows: 1` for a single ring |
+| very wide screenshots (3:1 banners) | `cardAspect: 2.2` so they aren't cropped hard, `cardWidth` 0.66 |
 | more depth | `focusBlur` 12, `fog` 0.55, `tilt` 30 |
 | match my brand | `colors.bg1`, `colors.bg2`, `colors.glow` |

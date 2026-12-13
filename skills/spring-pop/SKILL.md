@@ -10,7 +10,7 @@ pieces inside them pop in on real springs (overshoot, then settle), bars grow, n
 the payoff. The whole screen settles from a slight tilt (the one camera move). 5 s, vertical and square.
 
 ## Steps
-Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
+Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
 1. Setup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/spring-pop/template" ./spring-pop`
 3. **Material:** what the interface should be (an app, a dashboard, a product screen) and its words. Write it as plain
@@ -40,6 +40,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
 ## Tuning
 | They say | Change |
 |---|---|
+| my own interface | replace the markup inside `#ui` and add CSS freely; mark pieces with `data-pop`, bars with `data-grow`, numbers with `data-count`, the late toast with `data-late`. In a wide frame, `data-span` makes a piece span both columns |
 | too bouncy | `damping` 0.75 |
 | too slow | `stagger` 0.04, `settle` 0.7 |
 | more pop | `fromScale` 0.2, `damping` 0.5 |

@@ -51,11 +51,17 @@ const CONFIG = {
   liftStart: 0.35, liftStagger: 0.12, liftTime: 1.6,   // layers rise back to front, each on a long ease-out
   shadow: 0.9,             // soft drop-shadow strength under each layer (grows with its lift)
   colors: { bg1: "#1b2547", bg2: "#05070d" },
+  maxScale: 1.25,          // the end scale never grows past this (the fit below can shrink it)
+  edgeRoom: 0.94,          // the turned plane's width at the end as a share of the frame width (over 1 lets its empty corners leave the frame)
+  // Tall frames (9:16): a wide screenshot turns further on its corner so it fills the height. These values replace the
+  // ones above there. Set tall: null to use the values above in every frame.
+  tall: { fit: 0.96, camera: { rotateX: 36, rotateZ: 38, scale: 1, y: 0 }, maxScale: 2.1, edgeRoom: 1.22 },
 };
 /* ======================================================================================= */
 
 const root = document.getElementById("root");
 const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+if (CONFIG.tall && H / W > 1.4) Object.assign(CONFIG, CONFIG.tall);
 root.dataset.duration = CONFIG.duration;
 document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
 const css = document.documentElement.style;
@@ -71,10 +77,10 @@ window.__hf.buildReady["image"] = (async () => {
   world.style.width = iw + "px"; world.style.height = ih + "px"; world.style.marginLeft = (-iw / 2) + "px"; world.style.marginTop = (-ih / 2) + "px";
   const bg = el => { el.style.backgroundImage = `url(${CONFIG.image})`; el.style.backgroundSize = `${iw}px ${ih}px`; };
   const base = document.createElement("div"); base.id = "base"; base.className = "plane"; base.style.width = iw + "px"; base.style.height = ih + "px"; bg(base); world.appendChild(base);
-  // keep the tilted plane inside the frame: its turned footprint must fit the width with a margin
-  const a = Math.abs(CONFIG.camera.rotateZ) * Math.PI / 180;
-  const foot = iw * Math.cos(a) + ih * Math.cos(CONFIG.camera.rotateX * Math.PI / 180) * Math.sin(a);
-  const scale = Math.min(1.25, (W * 0.98) / foot);
+  // keep the tilted plane inside the frame: its turned footprint must fit the width and most of the height
+  const a = Math.abs(CONFIG.camera.rotateZ) * Math.PI / 180, ihx = ih * Math.cos(CONFIG.camera.rotateX * Math.PI / 180);
+  const footW = iw * Math.cos(a) + ihx * Math.sin(a), footH = iw * Math.sin(a) + ihx * Math.cos(a);
+  const scale = Math.min(CONFIG.maxScale || 1.25, (W * (CONFIG.edgeRoom || 0.94)) / footW, (H * 0.72) / footH);
   tl.fromTo(world, { rotationX: 0, rotationZ: 0, scale: 1, y: 0 },
     { rotationX: CONFIG.camera.rotateX, rotationZ: CONFIG.camera.rotateZ, scale: CONFIG.camera.scale * scale, y: H * CONFIG.camera.y, duration: CONFIG.duration, ease: "power2.inOut" }, 0);
   CONFIG.layers.forEach((L, i) => {

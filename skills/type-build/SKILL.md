@@ -11,7 +11,7 @@ under it. The headline then holds dead still while the drafting-paper grid drift
 square, light or dark.
 
 ## Steps
-Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
+Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root folder, two levels above this file, not next to it). For this skill:
 1. Setup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/setup.mjs"`.
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/type-build/template" ./type-build`
 3. **Material:** the headline. Set `CONFIG.lines` (1 to 3 short lines, about 7 words in all), `CONFIG.accent` (the
@@ -36,6 +36,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md`. For this skill:
 ## Tuning
 | They say | Change |
 |---|---|
+| two lines or three? | three short lines (2 to 3 words each) build best in 9:16; two longer lines suit the square. The size fits itself to the longest line |
 | calmer | `spread` 0.6, `blur` 14, `flight` 0.9 |
 | more chaos | `spread` 1.4, `blur` 28 |
 | dark version | `colors: { ground: "#0b1020", ink: "#ffffff", accent: "#f96a16" }` |

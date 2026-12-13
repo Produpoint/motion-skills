@@ -35,6 +35,9 @@
   #out { position: absolute; left: 0; right: 0; top: 0; margin-top: calc(var(--fs) * .45); font-size: calc(var(--fs) * .5); line-height: 1.55; min-height: calc(var(--fs) * 1.6); }
   #out div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #out .dot { color: var(--accent); }
+  .stacked #below { height: calc(var(--fs) * 4.2); }
+  .stacked #menu .it { flex-direction: column; gap: calc(var(--fs) * .06); white-space: normal; }
+  .stacked #menu .it em { white-space: normal; line-height: 1.3; }
 </style>
 </head>
 <body>
@@ -69,6 +72,7 @@ const CONFIG = {
   enterHold: 0.35,                         // pause after the last key before Enter
   duration: 3.2,
   transparent: false,                      // true: no ground, just the window (render with --prores for alpha)
+  stackedMenu: false,                      // true: each menu row shows the name over its description, wrapped (long descriptions)
   seed: 3,
 };
 /* ======================================================================================= */
@@ -80,6 +84,7 @@ document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.du
 const css = document.documentElement.style;
 css.setProperty("--fs", (W * CONFIG.fontSize) + "px"); css.setProperty("--win-w", (W * CONFIG.winWidth) + "px");
 if (CONFIG.transparent) { css.setProperty("--page", "transparent"); document.getElementById("ground").style.display = "none"; }
+if (CONFIG.stackedMenu) document.body.classList.add("stacked");
 document.getElementById("title").textContent = CONFIG.title;
 const hello = document.getElementById("hello"); if (CONFIG.hello) hello.innerHTML = CONFIG.hello; else hello.remove();
 
@@ -104,7 +109,9 @@ function renderAt(time) {
   menu.innerHTML = "";
   if (!entered && text.startsWith("/") && CONFIG.menu.length) {
     const q = text.toLowerCase();
-    const items = CONFIG.menu.filter(([c]) => c.toLowerCase().startsWith(q));
+    // like Claude Code: letters in order anywhere in the name match; names that start with the query come first
+    const fuzzy = c => { let k = 0; for (const ch of c.toLowerCase()) if (ch === q[k]) k++; return k === q.length; };
+    const items = CONFIG.menu.filter(([c]) => fuzzy(c)).sort((a, b) => (b[0].toLowerCase().startsWith(q)) - (a[0].toLowerCase().startsWith(q)));
     (items.length ? items : CONFIG.menu.slice(0, 1)).slice(0, 4).forEach(([c, d], i) => {
       const el = document.createElement("div"); el.className = "it" + (i === 0 ? " on" : ""); el.innerHTML = `<b>${c}</b><em>${d}</em>`; menu.appendChild(el);
     });

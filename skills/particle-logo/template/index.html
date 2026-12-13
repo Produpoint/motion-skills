@@ -29,6 +29,7 @@ const CONFIG = {
   wordmark: [],               // optional word under the logo, e.g. [{ text: "acme", color: "#ffffff" }, { text: ".ai", color: "#ff6b1a" }]
   wordFont: "900 {px}px Inter",
   wordSize: 0.16,             // wordmark cap height as a share of the logo width
+  wordGap: 0.6,               // space between the mark and the wordmark, as a share of the wordmark's cap height
   logoColor: "",              // "" keeps the logo's own colours; or one colour for every dot, e.g. "#ff6b1a"
   particles: 9000,            // 6000 to 12000; more = a crisper logo
   dotPx: 2.4,                 // dot size
@@ -75,18 +76,26 @@ let N = 0, tx, ty, col, hot, delay, simA, simB, FR, frames;
 async function build() {
   // 1. draw the logo (and wordmark) on an offscreen canvas and sample its filled pixels
   const img = new Image(); img.src = CONFIG.logo; await img.decode();
-  const lw = S * CONFIG.logoWidth, lh = lw * (img.naturalHeight || 100) / (img.naturalWidth || 100);
+  // trim the logo file's empty margin, so logoWidth and wordGap measure the visible mark
+  const nw = img.naturalWidth || 1000, nh = img.naturalHeight || 1000;
+  const tc = document.createElement("canvas"); tc.width = nw; tc.height = nh; const tcx = tc.getContext("2d"); tcx.drawImage(img, 0, 0, nw, nh);
+  const td = tcx.getImageData(0, 0, nw, nh).data; let x0 = nw, y0 = nh, x1 = -1, y1 = -1;
+  for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) if (td[(y * nw + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = nw - 1; y1 = nh - 1; }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const lw = S * CONFIG.logoWidth, lh = lw * bh / bw;
   let wordH = 0;
   if (CONFIG.wordmark.length) { await document.fonts.load(CONFIG.wordFont.replace("{px}", 100)); wordH = lw * CONFIG.wordSize; }
-  const totalH = lh + (wordH ? wordH * 1.9 : 0);
+  const gap = wordH * CONFIG.wordGap;
+  const totalH = lh + (wordH ? gap + wordH : 0);
   const off = document.createElement("canvas"); off.width = W; off.height = H;
   const o = off.getContext("2d");
   const top = H * 0.48 - totalH / 2;
-  o.drawImage(img, (W - lw) / 2, top, lw, lh);
+  o.drawImage(tc, x0, y0, bw, bh, (W - lw) / 2, top, lw, lh);
   if (wordH) {
     const px = wordH / 0.72; o.font = CONFIG.wordFont.replace("{px}", px.toFixed(1)); o.textBaseline = "alphabetic";
     const widths = CONFIG.wordmark.map(p => o.measureText(p.text).width), total = widths.reduce((a, b) => a + b, 0);
-    let x = (W - total) / 2; const y = top + lh + wordH * 1.9;
+    let x = (W - total) / 2; const y = top + lh + gap + wordH;
     CONFIG.wordmark.forEach((p, i) => { o.fillStyle = p.color; o.fillText(p.text, x, y); x += widths[i]; });
   }
   const data = o.getImageData(0, 0, W, H).data;
