@@ -15,13 +15,16 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 2. `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/depth-tilt/template" ./depth-tilt`
 3. **Material (required):** one screenshot (a website, landing page, app or dashboard). Copy it to
    `depth-tilt/assets/` and set `CONFIG.image`. No screenshot given: take one of the user's own page if they named a
-   URL or a local HTML file, otherwise ask for one.
+   URL or a local HTML file; with none at all, the demo screen in `assets/screen.jpg` (a made-up "Acme" page) is used
+   with its matching layers, so say so in one line.
+   Read the image's real pixel size first (`sips -g pixelWidth -g pixelHeight` on macOS, `identify` elsewhere): the
+   rects are shares of the real size.
 4. **Choose the layers by looking at the screenshot** (open it with your image-reading tool). Pick 3 to 5 whole UI
    pieces: a nav bar, a headline block, a card, a button row, a panel. For each, write `rect: [x, y, w, h]` as shares
    of the image width and height, with a little margin around the piece, and a `lift`:
    - order them back to front; the most important piece (the hero card, the call to action) gets the highest lift;
-   - lifts 40 to 220 px, rising in steps of 50 to 60; a lift larger than the gap to its neighbour makes layers slide
-     over each other;
+   - lifts 40 to 220 px; a lifted layer moves UP the screen as the camera tilts, so a layer that sits LOWER on the page
+     than its neighbour gets the smaller lift, or it slides up over that neighbour;
    - never cut through text or a card: snapshot at `0.1` with `--zoom` if unsure, and adjust.
 5. **Point the busy side up:** `camera.rotateZ` > 0 raises the left side of the image, < 0 the right. Turn it so the
    side with the most content goes up and toward the middle.
@@ -45,7 +48,7 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
 |---|---|
 | more 3D | `camera.rotateX` 42, lifts up 30% |
 | it's cut off | `camera.scale` 0.95, `edgeRoom` 0.85 (in a 9:16 frame: the same keys inside `tall`) |
-| the vertical is small / empty | inside `tall`: `camera.rotateZ` up to 45 (the wide plane turns more on its corner and fills the height), `edgeRoom` 1.3 |
+| the vertical is small / empty | a wide screenshot on its corner fills the width of a 9:16 frame but only the middle of its height: that is geometry. For more height, cut layers from the middle of the screenshot only (the scene fits the layers, not the whole page), or `camera.rotateZ` 45 inside `tall` |
 | it sits too high / low | `camera.y`: negative moves it up, as a share of the frame height |
-| layers overlap | smaller lifts, or fewer layers. Order layers from back to front; a layer lifted far more than its neighbour slides over it as the camera turns, so neighbours should differ by about 50 |
+| layers overlap | a lifted layer moves UP the screen as the camera tilts, so a layer lower on the page needs LESS lift than the one above it (the demo: headline 140, buttons below it 70). Fewer, larger layers (3 or 4) read best |
 | slower | `duration` 7, `liftTime` 2 |

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style id="frame">html, body { width: 1080px; height: 1920px; }</style>
+<style>
+  /* ===== liquid-morph · one glossy liquid shape melts into the next ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { overflow: hidden; background: #07080d; }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: Inter, sans-serif; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #label { position: absolute; left: 0; right: 0; bottom: 17%; text-align: center; color: #fff; font-weight: 900; letter-spacing: -.02em; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
+  <canvas id="gl" class="clip" data-start="0" data-duration="6"></canvas>
+  <div id="label" class="clip" data-start="0" data-duration="6"></div>
+</div>
+<script>
+/* ====================== CONFIG: the only block you normally edit ====================== */
+const CONFIG = {
+  // the shapes in order: circle, squircle, star, blob (three drops), ring, heart, triangle, plus
+  shapes: ["blob", "circle", "squircle", "star", "ring"],
+  labels: [],                // optional word under each shape, same order (e.g. ["idea", "plan", "build", "ship", "grow"]); [] for none
+  hold: 0.35,                // seconds each shape rests (the liquid keeps a slow wobble)
+  morph: 0.8,                // seconds each melt takes (eased both ways, with a squash at the middle)
+  size: 0.34,                // shape radius as a share of the frame's short side
+  colors: ["#ff6b1a", "#ff3d7f", "#7b5cff"],   // the liquid's three colours, swept around it
+  ground: ["#11131d", "#05060a"],              // background, centre and edge
+  gloss: 1.0,                // highlight strength 0 to 1.5
+  spin: 12,                  // degrees per second the colour sweep turns
+  duration: 6,
+};
+/* ======================================================================================= */
+
+const root = document.getElementById("root");
+const W = +root.dataset.width, H = +root.dataset.height, S = Math.min(W, H);
+root.dataset.duration = CONFIG.duration;
+document.querySelectorAll(".clip").forEach(el => el.dataset.duration = CONFIG.duration);
+const cv = document.getElementById("gl"); cv.width = W; cv.height = H;
+const gl = cv.getContext("webgl", { preserveDrawingBuffer: true, antialias: true, premultipliedAlpha: false });
+const SHAPES = { circle: 0, squircle: 1, star: 2, blob: 3, ring: 4, heart: 5, triangle: 6, plus: 7 };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+
+const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+const fs = `
+precision highp float;
+uniform vec2 res; uniform float t, sizeR, gloss, spin, mixK, squash; uniform int shA, shB;
+uniform vec3 c1, c2, c3, g1, g2;
+float sdCircle(vec2 p, float r){ return length(p) - r; }
+float sdSquircle(vec2 p, float r){ vec2 q = abs(p); return pow(pow(q.x,4.)+pow(q.y,4.), .25) - r; }
+float sdStar(vec2 p, float r){ float a = atan(p.y,p.x) + 1.5708; float k = cos(floor(.5+a/1.2566)*1.2566 - a); float rr = r*(.62 + .38*smoothstep(.8,1.,k)); return length(p) - rr*1.05; }
+float smin(float a, float b, float k){ float h = clamp(.5+.5*(b-a)/k, 0., 1.); return mix(b, a, h) - k*h*(1.-h); }
+float sdBlob(vec2 p, float r){ float a = t*1.3; vec2 o1 = vec2(cos(a), sin(a))*r*.38, o2 = vec2(cos(a+2.1), sin(a+2.1))*r*.42, o3 = vec2(cos(a+4.2), sin(a+4.2))*r*.36;
+  return smin(smin(length(p-o1)-r*.52, length(p-o2)-r*.5, r*.35), length(p-o3)-r*.48, r*.35); }
+float sdRing(vec2 p, float r){ return abs(length(p) - r*.78) - r*.26; }
+float sdHeart(vec2 p, float r){ p /= r; p.y = -p.y + .55; p.x = abs(p.x);
+  if (p.y + p.x > 1.) return (sqrt(dot(p-vec2(.25,.75), p-vec2(.25,.75))) - .3536)*r;
+  vec2 a = p - vec2(0., 1.), b = p - .5*max(p.x+p.y, 0.); return sqrt(min(dot(a,a), dot(b,b)))*sign(p.x-p.y)*r; }
+float sdTri(vec2 p, float r){ const float k = 1.7320508; p.y = -p.y - r*.25; p.x = abs(p.x) - r; p.y = p.y + r/k; if (p.x+k*p.y > 0.) p = vec2(p.x-k*p.y, -k*p.x-p.y)/2.; p.x -= clamp(p.x, -2.*r, 0.); return -length(p)*sign(p.y) - r*.12; }
+float sdPlus(vec2 p, float r){ p = abs(p); if (p.y > p.x) p = p.yx; vec2 q = p - vec2(r*.95, r*.32); float k = max(q.y, q.x); vec2 w = (k > 0.) ? q : vec2(r*.32 - p.x, -k); return sign(k)*length(max(w, 0.)) - r*.12; }
+float shape(int id, vec2 p, float r){
+  if (id == 0) return sdCircle(p, r); if (id == 1) return sdSquircle(p, r*.92); if (id == 2) return sdStar(p, r*1.08);
+  if (id == 3) return sdBlob(p, r); if (id == 4) return sdRing(p, r); if (id == 5) return sdHeart(p, r*1.05);
+  if (id == 6) return sdTri(p, r*.95); return sdPlus(p, r); }
+float scene(vec2 p){
+  // squash and stretch through the melt: the liquid gets taller and thinner mid-morph
+  p.x *= 1. + squash*.12; p.y *= 1. - squash*.10;
+  float wob = .012*sin(atan(p.y,p.x)*5. + t*2.6) + .008*sin(atan(p.y,p.x)*3. - t*1.9);
+  wob *= smoothstep(sizeR*.15, sizeR*.7, length(p)); // the angle wave bunches up at the centre: fade it out there
+  float d = mix(shape(shA, p, sizeR), shape(shB, p, sizeR), mixK);
+  return d + wob*sizeR*(1.+squash*2.);
+}
+void main(){
+  vec2 uv = (gl_FragCoord.xy - .5*res) / min(res.x, res.y);
+  uv.y += .04;
+  // ground: soft radial with a contact shadow under the liquid
+  float rg = length(uv*vec2(1., .8));
+  vec3 col = mix(g1, g2, smoothstep(.05, .95, rg));
+  float sh = smoothstep(.0, sizeR*1.1, scene((uv - vec2(.0, -.06))*vec2(1., 1.6)) + sizeR*.15);
+  col *= mix(.55, 1., sh);
+  float d = scene(uv);
+  float e = .0025;
+  // height field: a dome that rises from the edge, so the liquid has thickness and a rounded rim
+  float band = sizeR*.27;   // the rounded rim; the middle is a calm, flat pool (no crease along the shape's spine)
+  float h = sqrt(clamp(-d/band, 0., 1.)*(2.-clamp(-d/band, 0., 1.)));
+  float dx = scene(uv+vec2(e,0.)), dy = scene(uv+vec2(0.,e));
+  float hx = sqrt(clamp(-dx/band, 0., 1.)*(2.-clamp(-dx/band, 0., 1.))), hy = sqrt(clamp(-dy/band, 0., 1.)*(2.-clamp(-dy/band, 0., 1.)));
+  vec3 n = normalize(vec3((h-hx)/e*.045, (h-hy)/e*.045, 1.));
+  // the colour sweep turns slowly around the shape
+  float ang = t*spin*.01745 + .6;
+  vec2 dir = vec2(cos(ang), sin(ang));
+  float k = smoothstep(-1., 1., dot(uv, dir)/sizeR); float k2 = smoothstep(-1., 1., dot(uv, vec2(-dir.y, dir.x))/sizeR);
+  vec3 base = mix(mix(c1, c2, k), c3, k2*.55);
+  vec3 L = normalize(vec3(-.45, .6, .75));
+  float dif = clamp(dot(n, L), 0., 1.);
+  float spec = pow(clamp(dot(reflect(-L, n), vec3(0.,0.,1.)), 0., 1.), 42.) * gloss;
+  float strip = smoothstep(.55, .75, n.x*.6 - n.y*.8) * smoothstep(.0, .3, 1.-n.z) * .45 * gloss;   // one soft studio strip caught by the rim
+  float rim = pow(1. - n.z, 2.2);
+  vec3 liquid = base*(.35 + .75*dif) + spec*vec3(1.) + strip + rim*mix(c3, vec3(1.), .4)*.55;
+  float a = smoothstep(.0015, -.0015, d);
+  col = mix(col, liquid, a);
+  // a thin bright edge where the liquid meets the air
+  col += smoothstep(.006, .0, abs(d)) * .12 * gloss;
+  gl_FragColor = vec4(col, 1.);
+}`;
+function compile(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram(); gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n);
+gl.uniform2f(U("res"), W, H); gl.uniform1f(U("sizeR"), CONFIG.size); gl.uniform1f(U("gloss"), CONFIG.gloss); gl.uniform1f(U("spin"), CONFIG.spin);
+[["c1", CONFIG.colors[0]], ["c2", CONFIG.colors[1]], ["c3", CONFIG.colors[2]], ["g1", CONFIG.ground[0]], ["g2", CONFIG.ground[1]]].forEach(([k, v]) => gl.uniform3fv(U(k), hex(v)));
+gl.viewport(0, 0, W, H);
+
+const ids = CONFIG.shapes.map(s => SHAPES[s] ?? 0);
+const seg = CONFIG.hold + CONFIG.morph;
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;   // power3.inOut
+const label = document.getElementById("label"); label.style.fontSize = (S * 0.085) + "px";
+function renderAt(t) {
+  const i = Math.min(ids.length - 1, Math.floor(t / seg));
+  const local = t - i * seg;
+  const m = i < ids.length - 1 ? Math.max(0, Math.min(1, (local - CONFIG.hold) / CONFIG.morph)) : 0;
+  const k = ease(m);
+  gl.uniform1i(U("shA"), ids[i]); gl.uniform1i(U("shB"), ids[Math.min(ids.length - 1, i + 1)]);
+  gl.uniform1f(U("mixK"), k); gl.uniform1f(U("squash"), Math.sin(Math.PI * m)); gl.uniform1f(U("t"), t);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  if (CONFIG.labels.length) {
+    const li = m > 0.5 ? i + 1 : i; label.textContent = CONFIG.labels[Math.min(li, CONFIG.labels.length - 1)] || "";
+    const v = Math.abs(m - 0.5) * 2; label.style.opacity = m > 0 ? v : 1; label.style.filter = `blur(${((1 - v) * 10).toFixed(1)}px)`;
+  }
+}
+const tl = gsap.timeline({ paused: true }); tl.to({}, { duration: CONFIG.duration }, 0);
+window.addEventListener("hf-seek", e => renderAt(e.detail.time));
+renderAt(0);
+window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

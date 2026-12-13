@@ -16,7 +16,7 @@
   #world { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
   .plane { position: absolute; left: 0; top: 0; background-repeat: no-repeat; transform-style: preserve-3d; border-radius: var(--r); }
   #base { box-shadow: 0 60px 140px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.08); overflow: hidden; }
-  .hole { position: absolute; background: rgba(4,6,12,.82); border-radius: 14px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.06); }
+  .hole { position: absolute; background: rgba(4,6,12,.96); border-radius: 14px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.06); }
   .layer { border-radius: 16px; box-shadow: 0 0 0 1.5px rgba(255,255,255,var(--edge, 0)); }
   .layer .shade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: calc(var(--edge, 0) * 4.5);
     background: linear-gradient(160deg, rgba(255,255,255,.16), transparent 40%); }
@@ -38,10 +38,10 @@ const CONFIG = {
   // more lift than the gap to the next piece makes layers slide over each other).
   // Order from back to front. Cut whole UI pieces (a nav bar, a card, a headline block, a button), with a little margin.
   layers: [
-    { rect: [0.03, 0.00, 0.94, 0.09], lift: 50 },
-    { rect: [0.05, 0.22, 0.44, 0.38], lift: 100 },
-    { rect: [0.53, 0.30, 0.42, 0.36], lift: 150 },
-    { rect: [0.05, 0.64, 0.30, 0.10], lift: 200 },
+    { rect: [0.03, 0.00, 0.94, 0.09], lift: 60 },    // nav bar
+    { rect: [0.04, 0.20, 0.42, 0.31], lift: 140 },   // pill, headline and paragraph
+    { rect: [0.525, 0.295, 0.43, 0.37], lift: 180 }, // the chart card
+    { rect: [0.045, 0.65, 0.26, 0.08], lift: 70 },   // the buttons: lower on the page, so less lift (it must not slide up over the headline)
   ],
   fit: 0.92,               // the flat screenshot's width as a share of the frame width at the start
   radius: 22,              // corner radius of the base screenshot
@@ -55,7 +55,7 @@ const CONFIG = {
   edgeRoom: 0.94,          // the turned plane's width at the end as a share of the frame width (over 1 lets its empty corners leave the frame)
   // Tall frames (9:16): a wide screenshot turns further on its corner so it fills the height. These values replace the
   // ones above there. Set tall: null to use the values above in every frame.
-  tall: { fit: 0.96, camera: { rotateX: 36, rotateZ: 38, scale: 1, y: 0 }, maxScale: 2.1, edgeRoom: 1.22 },
+  tall: { fit: 0.96, camera: { rotateX: 36, rotateZ: 38, scale: 1, y: 0 }, maxScale: 2.1, edgeRoom: 1.4 },
 };
 /* ======================================================================================= */
 
@@ -80,7 +80,16 @@ window.__hf.buildReady["image"] = (async () => {
   // keep the tilted plane inside the frame: its turned footprint must fit the width and most of the height
   const a = Math.abs(CONFIG.camera.rotateZ) * Math.PI / 180, ihx = ih * Math.cos(CONFIG.camera.rotateX * Math.PI / 180);
   const footW = iw * Math.cos(a) + ihx * Math.sin(a), footH = iw * Math.sin(a) + ihx * Math.cos(a);
-  const scale = Math.min(CONFIG.maxScale || 1.25, (W * (CONFIG.edgeRoom || 0.94)) / footW, (H * 0.72) / footH);
+  // and the layers (the content that matters) must stay inside the frame at the end; the plane's empty corners may leave it
+  const rx = CONFIG.camera.rotateX * Math.PI / 180, rz = CONFIG.camera.rotateZ * Math.PI / 180;
+  let cx = 0, cy = 0;
+  CONFIG.layers.forEach(L => { const [x, y, w, h] = L.rect, lift = L.lift * Math.sin(rx);
+    [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([u, v]) => {
+      const px = (u - 0.5) * iw, py = (v - 0.5) * ih * Math.cos(rx) - lift;          // a lifted layer moves up the screen
+      const qx = px * Math.cos(rz) - py * Math.sin(rz), qy = px * Math.sin(rz) + py * Math.cos(rz);
+      cx = Math.max(cx, Math.abs(qx)); cy = Math.max(cy, Math.abs(qy)); }); });
+  const contentFit = Math.min(W * 0.48 / (cx || 1), H * 0.42 / (cy || 1)) * 0.96;   // 0.96: room for perspective growth
+  const scale = Math.min(CONFIG.maxScale || 1.25, (W * (CONFIG.edgeRoom || 0.94)) / footW, (H * 0.72) / footH, contentFit);
   tl.fromTo(world, { rotationX: 0, rotationZ: 0, scale: 1, y: 0 },
     { rotationX: CONFIG.camera.rotateX, rotationZ: CONFIG.camera.rotateZ, scale: CONFIG.camera.scale * scale, y: H * CONFIG.camera.y, duration: CONFIG.duration, ease: "power2.inOut" }, 0);
   CONFIG.layers.forEach((L, i) => {

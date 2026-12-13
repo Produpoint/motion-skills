@@ -22,6 +22,10 @@ Follow `${CLAUDE_PLUGIN_ROOT}/references/workflow.md` (in the plugin's root fold
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./orbit-cards`
 
 ## The craft inside
+- **The ring is bigger than the frame, on purpose.** Cards at the sides of the ring pass out of the frame's left and
+  right edges as they turn: that is the shot, and it is what makes it feel like a camera inside a space. Judge only
+  the front card: it must be whole and readable when it is nearest. Never shrink `radius` or `cardWidth` to fit the
+  whole ring in the frame: it turns into a small cluster floating in an empty frame.
 - **One orbit speed for every card.** `degPerSec` 10 to 18 reads premium; over 25 it turns into a carousel. Never
   give cards different speeds: the eye reads that as a glitch.
 - **Depth of field by distance, not by time.** Blur grows with distance from the camera (`focusBlur`, about 6 to 12 px

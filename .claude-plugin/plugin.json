@@ -1,6 +1,6 @@
 {
   "name": "motion-skills",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "High-end motion design as Claude Code skills: floating 3D cards, particle logos, spring UI builds, parallax screenshots, kinetic type and more. Each skill builds a HyperFrames scene and renders it to video.",
   "author": { "name": "Produpoint (Yuval and Tom)" },
   "homepage": "https://github.com/Produpoint/motion-skills",

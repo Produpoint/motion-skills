@@ -7,7 +7,7 @@ Every skill in this pack works the same way. The skill's own `SKILL.md` says wha
    - Node.js and HyperFrames' Chrome are checked and fetched by the script itself.
 2. **Copy the template** into the user's project, in a new folder named after the skill (add `-2`, `-3` if it exists):
    `cp -R "${CLAUDE_PLUGIN_ROOT}/skills/<skill>/template" ./<skill>`. Never edit the plugin's own copy.
-3. **Put the user's material in `assets/`** (screenshots, a logo, words). If they gave none, the template's demo content
+3. **Put the user's material in `assets/`** (the template ships the folder; `mkdir -p assets` if it is missing) (screenshots, a logo, words). If they gave none, the template's demo content
    is used: say so in one line and go on. Do not stop to ask unless the skill says the material is required.
 4. **Edit the `CONFIG` block only**, at the top of the scene's `<script>`. Each line says what it does and its good range.
    Use your file-edit tool, not `sed -i` (it differs between macOS and Linux). Change the scene's code or CSS only when
@@ -20,10 +20,12 @@ Every skill in this pack works the same way. The skill's own `SKILL.md` says wha
    `.hyperframes/` folder of check results into the scene folder; it can be deleted.
 6. **Look before rendering:** `npx -y hyperframes@0.10.40 snapshot --at <3 to 5 times> --no-end -o snaps`, then open
    `snaps/contact-sheet.jpg` and judge it as a viewer would (is frame 0 already interesting, is anything cut off, is the
-   motion the skill promises visible). Fix and look again.
+   motion the skill promises visible). Fix and look again. A snapshot frame can very rarely come out offset; if one
+   frame disagrees with its neighbours, check that moment in the rendered MP4 before changing anything.
 7. **Render:** `node "${CLAUDE_PLUGIN_ROOT}/scripts/render.mjs" ./<skill>` writes `renders/<skill>-vertical.mp4`
    (1080x1920) and `renders/<skill>-square.mp4` (1080x1080). Options: `--formats vertical,square,landscape`,
-   `--quality draft|standard|high`, `--prores` for a ProRes .mov master.
+   `--quality draft|standard|high`, `--prores` for a ProRes .mov master (it writes only the .mov, so run it as a
+   second command after the MP4s). A line like `Lint: 0 error(s), 1 warning(s) — Continuing render` is normal.
 8. **Report:** the paths of the renders, what was used (which images, which words), and one line on what to change
    for a different feel (the CONFIG names).
 
